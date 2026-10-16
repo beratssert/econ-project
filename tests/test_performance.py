@@ -73,3 +73,9 @@ def test_walk_forward_no_overlap_and_bounded():
     tests = [s.test for s in splits]
     for (_, a1), (b0, _) in zip(tests[:-1], tests[1:], strict=True):
         assert a1 < b0
+
+
+def test_daily_rf_handles_duplicate_dates():
+    policy = pd.Series([50.0, 47.5], index=pd.DatetimeIndex(["2025-01-02", "2025-01-02"]))
+    rf = daily_rf_from_policy(policy, pd.bdate_range("2025-01-02", periods=2))
+    assert rf.iloc[0] == pytest.approx(1.475 ** (1 / 252) - 1)

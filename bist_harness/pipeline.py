@@ -43,6 +43,7 @@ class ResearchDataset:
     peer_groups: dict[str, PeerGroup]
     unavailable: dict[str, str] = field(default_factory=dict)
     index_prices: dict[str, pd.DataFrame] = field(default_factory=dict)
+    include_sr: bool = True
     _indicators: dict[str, pd.DataFrame] = field(default_factory=dict, repr=False)
 
     @property
@@ -59,11 +60,12 @@ class ResearchDataset:
         path = None
         if cache_dir is not None:
             version = market.content_hash(df)
-            path = Path(cache_dir) / f"{ticker}_{version}.parquet"
+            suffix = "" if self.include_sr else "_nosr"
+            path = Path(cache_dir) / f"{ticker}_{version}{suffix}.parquet"
             if path.exists():
                 self._indicators[ticker] = _text_as_object(pd.read_parquet(path))
                 return self._indicators[ticker]
-        ind = _text_as_object(calculate_indicators(df))
+        ind = _text_as_object(calculate_indicators(df, include_sr=self.include_sr))
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             ind.to_parquet(path)

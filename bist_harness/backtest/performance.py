@@ -17,7 +17,8 @@ MIN_TRADES = 30
 
 def daily_rf_from_policy(policy_rate_pct: pd.Series, sessions: pd.DatetimeIndex) -> pd.Series:
     """Daily risk-free return from an annual policy rate in percent (step series)."""
-    rate = policy_rate_pct.sort_index().reindex(sessions, method="ffill")
+    rate = policy_rate_pct.sort_index()
+    rate = rate[~rate.index.duplicated(keep="last")].reindex(sessions, method="ffill")
     return (1 + rate / 100) ** (1 / TRADING_DAYS) - 1
 
 

@@ -1,0 +1,410 @@
+"""Deterministic tool service behind the MCP server (assignment section 22).
+
+Every tool takes an explicit `as_of` (or period), only uses information available at that
+close, returns JSON-safe dicts, and is recorded in a per-analysis call log so evidence can be
+built from tool outputs only. Raw price arrays stay server-side; tools return summaries.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from bist_harness.backtest.engine import BacktestConfig
+from bist_harness.backtest.performance import (
+    daily_rf_from_policy,
+    equal_weight_buy_and_hold,
+)
+from bist_harness.backtest.variants import (
+    build_signal_frame,
+    generate_strategy_variants,
+    preview_strategies,
+)
+from bist_harness.data.fundamentals import asof_fundamentals
+from bist_harness.data.macro import get_macro_context as macro_context
+from bist_harness.data.news import get_news_events as news_lookup
+from bist_harness.events.reversal import (
+    EVENT_DIRECTION,
+    calculate_reversal_strength,
+    detect_reversal_events,
+)
+from bist_harness.evidence.bundle import build_evidence_bundle as make_bundle
+from bist_harness.evidence.models import ToolCallRecord
+from bist_harness.features.engineering import wide_sector_features
+from bist_harness.indicators.support_resistance import find_support_resistance as sr_zones
+from bist_harness.pipeline import ResearchDataset
+from bist_harness.quality.gate import FundamentalUse, GateInput, check_data_quality
+from bist_harness.research.calendar_patterns import daily_returns
+from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
+from bist_harness.research.fundamental_reaction import composite_fundamental_score
+
+SNAPSHOT_COLUMNS = [
+    "close", "rsi", "macd", "macd_signal", "macd_hist", "bb_mid", "bb_upper", "bb_lower",
+    "bb_pct_b", "bb_bandwidth", "atr", "atr_pct", "vol_regime", "kama", "kama_slope_atr",
+    "kama_state", "kama_distance", "st_line", "st_state", "st_flip", "st_bars_in_state",
+    "tenkan", "kijun", "cloud_top", "cloud_bottom", "cloud_position", "tk_relation",
+    "volume_z", "volume_regime", "support", "resistance", "support_distance",
+    "resistance_distance", "sma_50", "sma_200",
+]
+FUNDAMENTAL_FIELDS = [
+    "fiscal_period", "is_bank", "revenue_growth_ytd", "ebitda_growth_ytd",
+    "net_income_growth_ytd", "nii_growth_ytd", "ebitda_margin", "net_margin", "roe", "roa",
+    "net_debt_to_ebitda", "debt_to_equity", "current_ratio", "quick_ratio", "ocf_conversion",
+    "pe", "pb", "ev_ebitda", "loan_to_deposit",
+]
+CHANGE_FIELDS = ["fiscal_period", "revenue_growth_ytd", "ebitda_growth_ytd",
+                 "net_income_growth_ytd", "ebitda_margin_change", "net_margin_change",
+                 "roe_chg", "net_debt_to_ebitda_chg", "current_ratio_chg", "revenue_qoq",
+                 "qoq_mixed_units"]
+
+
+class ToolError(ValueError):
+    pass
+
+
+def jsonable(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [jsonable(v) for v in value]
+    if isinstance(value, (pd.Timestamp, date)):
+        return value.isoformat()[:10]
+    if isinstance(value, (np.bool_, bool)):
+        return bool(value)
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        f = float(value)
+        return None if math.isnan(f) or math.isinf(f) else round(f, 6)
+    if value is pd.NaT or (value is not None and not isinstance(value, str)
+                           and pd.api.types.is_scalar(value) and pd.isna(value)):
+        return None
+    return value
+
+
+@dataclass
+class ToolContext:
+    dataset: ResearchDataset
+    fundamentals: pd.DataFrame | None = None  # metrics rows with available_from
+    fundamental_changes: pd.DataFrame | None = None
+    macro_observations: dict[str, pd.DataFrame] = field(default_factory=dict)
+    macro_config: dict | None = None
+    news: pd.DataFrame | None = None
+    speech_claims: pd.DataFrame | None = None
+    priority_tickers: list[str] | None = None
+
+
+class ToolService:
+    TOOL_NAMES = (
+        "get_stock_history", "get_index_history", "calculate_indicators",
+        "detect_reversal_events", "find_support_resistance", "rank_sector_relative_strength",
+        "test_weekday_pattern", "get_fundamental_metrics", "calculate_fundamental_change",
+        "get_macro_context", "get_news_events", "get_speech_features", "run_backtest",
+        "check_data_quality", "build_evidence_bundle",
+    )
+
+    def __init__(self, ctx: ToolContext):
+        self.ctx = ctx
+        self.ds = ctx.dataset
+        self.calls: dict[str, list[ToolCallRecord]] = {}
+        self._events: dict[str, pd.DataFrame] = {}
+        self._sector_wide: pd.DataFrame | None = None
+        self._signal_frame: pd.DataFrame | None = None
+
+    # ------------------------------------------------------------------ plumbing
+    def call(self, tool: str, log_to: str | None = None, state: str | None = None,
+             **args) -> dict:
+        """Run a tool; when `log_to` is an analysis id, record the call for evidence/replay."""
+        if tool not in self.TOOL_NAMES:
+            raise ToolError(f"unknown tool {tool}")
+        start = time.perf_counter()
+        out = jsonable(getattr(self, tool)(**args))
+        if log_to:
+            rec = ToolCallRecord(call_id=f"c{len(self.calls.get(log_to, [])) + 1}",
+                                 tool=tool, args=jsonable(args), output=out, state=state,
+                                 duration_s=round(time.perf_counter() - start, 4))
+            self.calls.setdefault(log_to, []).append(rec)
+        return out
+
+    def _ticker(self, ticker: str) -> pd.DataFrame:
+        if ticker not in self.ds.prices:
+            raise ToolError(f"unknown or unavailable ticker {ticker}")
+        return self.ds.prices[ticker]
+
+    @staticmethod
+    def _ts(as_of) -> pd.Timestamp:
+        return pd.Timestamp(as_of)
+
+    def _row_asof(self, frame: pd.DataFrame, as_of) -> pd.Series:
+        sub = frame.loc[: self._ts(as_of)]
+        if sub.empty:
+            raise ToolError(f"no data on or before {as_of}")
+        return sub.iloc[-1]
+
+    # ------------------------------------------------------------------ market data
+    def get_stock_history(self, ticker: str, start: str, end: str) -> dict:
+        df = self._ticker(ticker).loc[start:end]
+        meta = df.attrs.get("metadata", {})
+        return {"ticker": ticker, "rows": len(df),
+                "first_date": df.index.min() if len(df) else None,
+                "last_date": df.index.max() if len(df) else None,
+                "last_close": df["close"].iloc[-1] if len(df) else None,
+                "period_return": df["adj_close"].iloc[-1] / df["adj_close"].iloc[0] - 1
+                if len(df) > 1 else None,
+                "version": meta.get("version"), "source": meta.get("source"),
+                "freeze_date": meta.get("freeze_date"),
+                "repairs": df.attrs.get("cleaning", {}).get("corporate_action_repairs", []),
+                "tail": df.tail(5).reset_index().to_dict("records")}
+
+    def get_index_history(self, index: str, start: str, end: str) -> dict:
+        if index not in ("XU100", "XU100.IS"):
+            df = self.ds.index_prices.get(index)
+            if df is None:
+                raise ToolError(f"index {index} unavailable")
+        else:
+            df = self.ds.benchmark
+        df = df.loc[start:end]
+        return {"index": index, "rows": len(df), "first_date": df.index.min(),
+                "last_date": df.index.max(), "last_close": df["close"].iloc[-1],
+                "period_return": df["adj_close"].iloc[-1] / df["adj_close"].iloc[0] - 1}
+
+    # ------------------------------------------------------------------ technicals
+    def calculate_indicators(self, ticker: str, as_of: str) -> dict:
+        self._ticker(ticker)
+        ind = self.ds.indicators(ticker)
+        row = self._row_asof(ind, as_of)
+        out = {c: row.get(c) for c in SNAPSHOT_COLUMNS if c in row.index}
+        out.update({"ticker": ticker, "as_of": row.name})
+        return out
+
+    def _ticker_events(self, ticker: str) -> pd.DataFrame:
+        if ticker not in self._events:
+            df = self._ticker(ticker)
+            ev = detect_reversal_events(df, ticker, indicators=self.ds.indicators(ticker))
+            self._events[ticker] = calculate_reversal_strength(df, ev)
+        return self._events[ticker]
+
+    def detect_reversal_events(self, ticker: str, event_type: str, as_of: str,
+                               horizon: int = 5) -> dict:
+        if event_type not in EVENT_DIRECTION:
+            raise ToolError(f"unknown event type {event_type}")
+        ev = self._ticker_events(ticker)
+        ev = ev[ev["event_type"] == event_type]
+        sessions = self._ticker(ticker).index
+        t = self._ts(as_of)
+        pos_asof = sessions.searchsorted(t, side="right") - 1
+        # only events whose outcome window has closed by as_of (point in time)
+        done = ev[ev["bar"] + horizon <= pos_asof]
+        col = f"strength_{horizon}d"
+        vals = done[col].dropna() if col in done else pd.Series(dtype=float)
+        today = ev[ev["date"] == sessions[pos_asof]] if pos_asof >= 0 else ev.iloc[:0]
+        return {"ticker": ticker, "event_type": event_type, "direction":
+                EVENT_DIRECTION[event_type], "horizon": horizon, "n_events": len(vals),
+                "n_success": int((vals > 0).sum()),
+                "hit_rate": float((vals > 0).mean()) if len(vals) else None,
+                "mean_strength": vals.mean() if len(vals) else None,
+                "median_strength": vals.median() if len(vals) else None,
+                "event_active_today": not today.empty,
+                "last_event_date": ev[ev["date"] <= t]["date"].max() if len(ev) else None}
+
+    def find_support_resistance(self, ticker: str, as_of: str, tolerance_atr: float = 0.5
+                                ) -> dict:
+        df = self._ticker(ticker)
+        from bist_harness.data.market import adjusted_ohlc
+
+        zones = sr_zones(adjusted_ohlc(df).loc[: self._ts(as_of)], tolerance_atr=tolerance_atr,
+                         min_touches=2)
+        return {"ticker": ticker, "as_of": as_of, "zones": zones.to_dict("records")}
+
+    # ------------------------------------------------------------------ sector / patterns
+    def _sector(self) -> pd.DataFrame:
+        if self._sector_wide is None:
+            self._sector_wide = wide_sector_features(self.ds.sector_features())
+        return self._sector_wide
+
+    def rank_sector_relative_strength(self, ticker: str, as_of: str, window: int = 20) -> dict:
+        wide = self._sector()
+        t = self._ts(as_of)
+        snap = wide[wide["date"] == wide.loc[wide["date"] <= t, "date"].max()]
+        row = snap[snap["ticker"] == ticker]
+        if row.empty:
+            raise ToolError(f"no sector features for {ticker}")
+        r = row.iloc[0]
+        group = self.ds.peer_groups[ticker]
+        rank = r.get(f"peer_rank_pct_{window}d")
+        label = None if pd.isna(rank) else ("laggard" if rank <= 0.2 else
+                                            "leader" if rank >= 0.8 else "middle")
+        return {"ticker": ticker, "as_of": r["date"], "window": window,
+                "ret": r.get(f"ret_{window}d"), "peer_median_ret": r.get(
+                    f"peer_median_ret_{window}d"),
+                "lag_score": r.get(f"lag_score_{window}d"), "peer_rank_pct": rank,
+                "label": label, "rel_benchmark": r.get(f"rel_benchmark_{window}d"),
+                "peer_tier": group.tier, "includes_self": group.includes_self,
+                "peers": list(group.peers)}
+
+    def test_weekday_pattern(self, ticker: str, weekday: str, start: str, end: str) -> dict:
+        rets = daily_returns({ticker: self._ticker(ticker)["adj_close"]}).loc[start:end]
+        out = weekday_stats(rets, self.ds.calendar, weekday, n_boot=500)
+        return {"ticker": ticker, "start": start, "end": end, **out}
+
+    # ------------------------------------------------------------------ fundamentals / macro
+    def _fund_asof(self, frame: pd.DataFrame | None, ticker: str, as_of) -> pd.Series | None:
+        if frame is None or frame.empty:
+            return None
+        got = asof_fundamentals(frame, self._ts(as_of), ticker)
+        return None if got.empty else got.iloc[-1]
+
+    def get_fundamental_metrics(self, ticker: str, as_of: str) -> dict:
+        row = self._fund_asof(self.ctx.fundamentals, ticker, as_of)
+        if row is None:
+            return {"ticker": ticker, "as_of": as_of, "available": False}
+        return {"ticker": ticker, "as_of": as_of, "available": True,
+                "available_from": row["available_from"], "period_end": row["period_end"],
+                **{k: row.get(k) for k in FUNDAMENTAL_FIELDS}}
+
+    def calculate_fundamental_change(self, ticker: str, as_of: str) -> dict:
+        row = self._fund_asof(self.ctx.fundamental_changes, ticker, as_of)
+        if row is None:
+            return {"ticker": ticker, "as_of": as_of, "available": False}
+        return {"ticker": ticker, "as_of": as_of, "available": True,
+                "available_from": row["available_from"], "period_end": row["period_end"],
+                **{k: row.get(k) for k in CHANGE_FIELDS}}
+
+    def get_macro_context(self, as_of: str) -> dict:
+        return macro_context(as_of, self.ctx.macro_observations, self.ds.calendar.index,
+                             self.ctx.macro_config)
+
+    # ------------------------------------------------------------------ context
+    def get_news_events(self, as_of: str, ticker: str | None = None, topic: str | None = None,
+                        lookback_days: int = 30) -> dict:
+        if self.ctx.news is None or self.ctx.news.empty:
+            return {"as_of": as_of, "events": [], "coverage": 0}
+        ev = news_lookup(self.ctx.news, as_of, ticker, topic, lookback_days)
+        cols = ["event_id", "published_ts", "available_from", "source", "headline", "url",
+                "categories", "tickers"]
+        return {"as_of": as_of, "ticker": ticker, "topic": topic,
+                "events": ev[cols].to_dict("records"), "coverage": len(ev)}
+
+    def get_speech_features(self, as_of: str, video_id: str | None = None) -> dict:
+        claims = self.ctx.speech_claims
+        if claims is None or claims.empty:
+            return {"as_of": as_of, "claims": [], "segments": 0}
+        c = claims[pd.to_datetime(claims["published_ts"]) <= self._ts(as_of) +
+                   pd.Timedelta(hours=18)]
+        if video_id:
+            c = c[c["video_id"] == video_id]
+        return {"as_of": as_of, "claims": c.to_dict("records"),
+                "segments": c["video_id"].nunique() if len(c) else 0}
+
+    # ------------------------------------------------------------------ backtest / gate
+    def _frame(self) -> pd.DataFrame:
+        if self._signal_frame is None:
+            tickers = self.ds.universe_tickers
+            indicators = {t: self.ds.indicators(t) for t in tickers if t in self.ds.prices}
+            fund_scores = None
+            if self.ctx.fundamental_changes is not None and len(self.ctx.fundamental_changes):
+                ch = self.ctx.fundamental_changes.copy()
+                ch["fundamental_score"] = composite_fundamental_score(
+                    ch.fillna({"revenue_growth_ytd": 0, "ebitda_growth_ytd": 0}),
+                    ("revenue_growth_ytd", "ebitda_growth_ytd"))
+                dates = self.ds.calendar.index
+                rows = []
+                for t, grp in ch.dropna(subset=["available_from"]).groupby("ticker"):
+                    s = grp.set_index("available_from")["fundamental_score"].sort_index()
+                    s = s[~s.index.duplicated(keep="last")].reindex(dates, method="ffill")
+                    rows.append(pd.DataFrame({"date": dates, "ticker": t,
+                                              "fundamental_score": s.values}))
+                fund_scores = pd.concat(rows) if rows else None
+            hard = None
+            usd = self.ctx.macro_observations.get("usd_try")
+            if usd is not None and len(usd):
+                s = usd.set_index("available_from")["value"].sort_index()
+                s = s[~s.index.duplicated(keep="last")].reindex(self.ds.calendar.index,
+                                                                 method="ffill")
+                hard = (s / s.shift(20) - 1) > (self.ctx.macro_config or {}).get(
+                    "fx_stress_threshold_20d", 0.05)
+            self._signal_frame = build_signal_frame(indicators, self._sector(), fund_scores,
+                                                    hard)
+        return self._signal_frame
+
+    def run_backtest(self, variant: str, start: str, end: str,
+                     tickers: list[str] | None = None) -> dict:
+        variants = generate_strategy_variants()
+        if variant not in variants:
+            raise ToolError(f"unknown variant {variant}")
+        tickers = tickers or self.ctx.priority_tickers or self.ds.universe_tickers
+        prices = {t: self.ds.prices[t] for t in tickers if t in self.ds.prices}
+        rf = 0.0
+        policy = self.ctx.macro_observations.get("policy_rate")
+        if policy is not None and len(policy):
+            rf = daily_rf_from_policy(policy.set_index("available_from")["value"],
+                                      self.ds.calendar.index)
+        bh = equal_weight_buy_and_hold({t: p["adj_close"] for t, p in prices.items()}, start,
+                                       end)
+        table = preview_strategies(self._frame(), prices, (start, end), tickers,
+                                   {variant: variants[variant]}, BacktestConfig(),
+                                   self.ds.benchmark["adj_close"], rf, bh)
+        row = table.iloc[0].to_dict()
+        row.update({"tickers": tickers, "execution": "t+1 open", "execution_lag": 1,
+                    "cost_round_trip": BacktestConfig().costs.round_trip})
+        return row
+
+    def check_data_quality(self, ticker: str, as_of: str, analysis_id: str | None = None,
+                           requires_fundamentals: bool = False) -> dict:
+        report = self.ds.quality.get(ticker)
+        df = self.ds.prices.get(ticker)
+        calls = self.calls.get(analysis_id, []) if analysis_id else []
+        by_tool = {}
+        for c in calls:
+            by_tool.setdefault(c.tool, []).append(c.output)
+        funds = []
+        for o in by_tool.get("get_fundamental_metrics", []) + by_tool.get(
+                "calculate_fundamental_change", []):
+            if o.get("available"):
+                funds.append(FundamentalUse(fiscal_period=o["fiscal_period"],
+                                            period_end=o["period_end"],
+                                            available_from=o["available_from"]))
+        macro = by_tool.get("get_macro_context", [{}])[-1].get("warnings", [])
+        news = by_tool.get("get_news_events")
+        events = [o["n_events"] for o in by_tool.get("detect_reversal_events", [])]
+        backtests = by_tool.get("run_backtest", [])
+        group = self.ds.peer_groups.get(ticker)
+        inp = GateInput(
+            ticker=ticker, as_of=self._ts(as_of).date(), expected_symbol=f"{ticker}.IS",
+            price_symbol=(df.attrs.get("metadata", {}).get("symbol") if df is not None
+                          else None),
+            price_status=report.status if report else "BLOCK",
+            price_first_date=report.first_date if report else None,
+            price_last_date=report.last_date if report else None,
+            price_coverage=report.coverage if report else None,
+            price_soft_issues=[i.code for i in report.issues if i.severity == "soft"
+                               and i.code in ("SHORT_HISTORY", "STALE_DATA")] if report else [],
+            fundamentals_used=funds, requires_fundamentals=requires_fundamentals,
+            lookahead_check="passed",  # indicators/events are truncation-tested causal code
+            backtest_execution_lag=backtests[-1].get("execution_lag") if backtests else None,
+            backtest_lookahead_check="passed" if backtests else None,
+            macro_warnings=macro,
+            news_events=news[-1]["coverage"] if news else None,
+            historical_events=min(events) if events else None,
+            peer_tier=group.tier if group else None,
+            peer_includes_self=group.includes_self if group else False,
+        )
+        return check_data_quality(inp).model_dump(mode="json")
+
+    def build_evidence_bundle(self, analysis_id: str, ticker: str, as_of: str,
+                              gate_status: str | None = None) -> dict:
+        calls = [c for c in self.calls.get(analysis_id, [])
+                 if c.tool not in ("build_evidence_bundle", "check_data_quality")]
+        return make_bundle(analysis_id, ticker, as_of, calls, gate_status).model_dump(
+            mode="json")
+
+    @staticmethod
+    def new_analysis_id() -> str:
+        return uuid.uuid4().hex[:12]

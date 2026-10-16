@@ -1,0 +1,121 @@
+"""MCP server exposing the 15 deterministic tools of assignment section 22.
+
+The server only wraps ToolService; it holds no reasoning. Every tool accepts an optional
+`analysis_id` so calls are recorded for evidence building and replay. Run with stdio:
+
+    python -m bist_harness.mcp_server.server
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+
+from bist_harness.tools.service import ToolService
+
+INSTRUCTIONS = (
+    "Deterministic BIST 100 research tools for an educational harness. Tools calculate; they "
+    "never place orders or give investment advice. All tools are point-in-time at `as_of`."
+)
+
+
+def build_server(service: ToolService) -> MCPServer:
+    server = MCPServer("bist-harness", instructions=INSTRUCTIONS, version="1.0")
+
+    @server.tool(description="OHLCV summary and data-version metadata for a BIST ticker.")
+    def get_stock_history(ticker: str, start: str, end: str,
+                          analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_stock_history", analysis_id, ticker=ticker, start=start,
+                            end=end)
+
+    @server.tool(description="Benchmark (XU100) or sector index summary for a period.")
+    def get_index_history(index: str, start: str, end: str,
+                          analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_index_history", analysis_id, index=index, start=start, end=end)
+
+    @server.tool(description="SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku snapshot.")
+    def calculate_indicators(ticker: str, as_of: str,
+                             analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("calculate_indicators", analysis_id, ticker=ticker, as_of=as_of)
+
+    @server.tool(description="Historical statistics of one technical event type up to as_of.")
+    def detect_reversal_events(ticker: str, event_type: str, as_of: str, horizon: int = 5,
+                               analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("detect_reversal_events", analysis_id, ticker=ticker,
+                            event_type=event_type, as_of=as_of, horizon=horizon)
+
+    @server.tool(description="Support/resistance zones from confirmed pivots.")
+    def find_support_resistance(ticker: str, as_of: str, tolerance_atr: float = 0.5,
+                                analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("find_support_resistance", analysis_id, ticker=ticker, as_of=as_of,
+                            tolerance_atr=tolerance_atr)
+
+    @server.tool(description="Leave-one-out peer returns, lag score and rank for a ticker.")
+    def rank_sector_relative_strength(ticker: str, as_of: str, window: int = 20,
+                                      analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("rank_sector_relative_strength", analysis_id, ticker=ticker,
+                            as_of=as_of, window=window)
+
+    @server.tool(description="Weekday return pattern with date-clustered significance.")
+    def test_weekday_pattern(ticker: str, weekday: str, start: str, end: str,
+                             analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("test_weekday_pattern", analysis_id, ticker=ticker,
+                            weekday=weekday, start=start, end=end)
+
+    @server.tool(description="Point-in-time financial metrics of the latest public report.")
+    def get_fundamental_metrics(ticker: str, as_of: str,
+                                analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_fundamental_metrics", analysis_id, ticker=ticker, as_of=as_of)
+
+    @server.tool(description="YTD/QoQ fundamental changes of the latest public report.")
+    def calculate_fundamental_change(ticker: str, as_of: str,
+                                     analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("calculate_fundamental_change", analysis_id, ticker=ticker,
+                            as_of=as_of)
+
+    @server.tool(description="FX, TCMB policy rate, Fed target and CPI known at as_of.")
+    def get_macro_context(as_of: str, analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_macro_context", analysis_id, as_of=as_of)
+
+    @server.tool(description="Timestamped, legally accessible news/disclosure metadata.")
+    def get_news_events(as_of: str, ticker: str | None = None, topic: str | None = None,
+                        lookback_days: int = 30, analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_news_events", analysis_id, as_of=as_of, ticker=ticker,
+                            topic=topic, lookback_days=lookback_days)
+
+    @server.tool(description="Transcript-derived topics/claims/stance with claim verification.")
+    def get_speech_features(as_of: str, video_id: str | None = None,
+                            analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_speech_features", analysis_id, as_of=as_of, video_id=video_id)
+
+    @server.tool(description="Backtest a strategy variant (A-D) with t+1 execution and costs.")
+    def run_backtest(variant: str, start: str, end: str, tickers: list[str] | None = None,
+                     analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("run_backtest", analysis_id, variant=variant, start=start, end=end,
+                            tickers=tickers)
+
+    @server.tool(description="Risk and data-quality gate for the analysis bundle.")
+    def check_data_quality(ticker: str, as_of: str, requires_fundamentals: bool = False,
+                           analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("check_data_quality", None, ticker=ticker, as_of=as_of,
+                            analysis_id=analysis_id,
+                            requires_fundamentals=requires_fundamentals)
+
+    @server.tool(description="Observed context and committed evidence for an analysis id.")
+    def build_evidence_bundle(analysis_id: str, ticker: str, as_of: str,
+                              gate_status: str | None = None) -> dict[str, Any]:
+        return service.call("build_evidence_bundle", None, analysis_id=analysis_id,
+                            ticker=ticker, as_of=as_of, gate_status=gate_status)
+
+    return server
+
+
+def main() -> None:  # pragma: no cover - needs the real frozen dataset
+    from bist_harness.tools.context import load_tool_context
+
+    build_server(ToolService(load_tool_context())).run("stdio")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

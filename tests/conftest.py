@@ -41,3 +41,52 @@ def assert_truncation_invariant(func, df: pd.DataFrame, points=None, atol: float
                 assert abs(float(x) - float(y)) <= atol, (col, t, x, y)
             else:
                 assert (pd.isna(x) and pd.isna(y)) or x == y, (col, t, x, y)
+
+
+def make_tool_context(n: int = 520):
+    """Small synthetic ToolContext: banks (AKBNK + 3 peers) and THYAO, ending at freeze."""
+    from pathlib import Path
+
+    from bist_harness.data.calendar import annotate_calendar
+    from bist_harness.data.fundamentals import load_fundamentals
+    from bist_harness.data.macro import assign_available_from, load_csv_series
+    from bist_harness.data.news import extract_news_events, load_news_events
+    from bist_harness.data.quality import check_price_history
+    from bist_harness.pipeline import ResearchDataset
+    from bist_harness.tools.context import fundamentals_for
+    from bist_harness.tools.service import ToolContext
+    from bist_harness.universe import build_sector_peer_groups, load_universe
+
+    sessions = pd.bdate_range(end="2026-10-16", periods=n, name="date")
+    universe = load_universe()
+    keep = ["AKBNK", "GARAN", "ISCTR", "YKBNK", "THYAO", "PGSUS", "TAVHL", "CLEBI", "TUPRS"]
+    universe = universe[universe.ticker.isin(keep)].reset_index(drop=True)
+    prices, quality = {}, {}
+    for i, t in enumerate(keep):
+        df = make_ohlcv(n, seed=100 + i)
+        df.index = sessions
+        df.attrs["metadata"] = {"symbol": f"{t}.IS", "version": f"v{i}", "source": "synthetic"}
+        prices[t] = df
+        quality[t] = check_price_history(df, t, sessions, expected_symbol=f"{t}.IS",
+                                         expected_start=sessions[0].date(),
+                                         freeze=sessions[-1].date())
+    bench = make_ohlcv(n, seed=99)
+    bench.index = sessions
+    groups = build_sector_peer_groups(universe, available=set(keep))
+    ds = ResearchDataset(universe, annotate_calendar(sessions), prices, bench, quality, groups,
+                         include_sr=False)
+    fix = Path(__file__).parent / "fixtures"
+    metrics, changes = fundamentals_for(ds, load_fundamentals([fix / "fundamentals_sample.csv"]))
+    policy = load_csv_series("data/manual/macro/tcmb_policy_rate.csv", "effective_date",
+                             "policy_rate")
+    usd = pd.Series(np.linspace(30, 45, n), index=sessions)
+    macro = {"policy_rate": assign_available_from(policy, "same_session", sessions),
+             "usd_try": assign_available_from(usd, "same_session", sessions)}
+    macro_config = {"series": {
+        "policy_rate": {"release_rule": "same_session", "stale_after_days": None},
+        "usd_try": {"release_rule": "same_session", "stale_after_days": 7}},
+        "fx_stress_threshold_20d": 0.05}
+    news = extract_news_events(load_news_events([fix / "news_sample.csv"]), universe, sessions)
+    return ToolContext(dataset=ds, fundamentals=metrics, fundamental_changes=changes,
+                       macro_observations=macro, macro_config=macro_config, news=news,
+                       priority_tickers=["AKBNK", "THYAO", "TUPRS"])

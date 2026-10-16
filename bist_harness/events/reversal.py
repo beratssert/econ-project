@@ -108,6 +108,8 @@ def ichimoku_event_flags(px: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
 
 
 def sr_event_flags(px: pd.DataFrame, ind: pd.DataFrame, tol_atr: float = 0.25) -> pd.DataFrame:
+    if "support" not in ind or "resistance" not in ind:  # S/R not computed for this frame
+        return pd.DataFrame({"support_touch": False, "resistance_touch": False}, index=ind.index)
     tol = tol_atr * ind["atr"]
     sup, res = ind["support"], ind["resistance"]
     support_touch = (px["low"] <= sup + tol) & (px["close"] >= sup - tol)
