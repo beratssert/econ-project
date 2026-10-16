@@ -1,0 +1,5 @@
+event_id,published_ts,source,headline,url,ticker,kap_category,language
+N1,2025-05-08 17:30,KAP,TUPRS 2025/3 dönem finansal rapor,https://www.kap.org.tr/n1,TUPRS,Finansal Rapor,tr
+N2,2025-05-08 18:20,KAP,ASELS yurt dışı müşteri ile sözleşme imzaladı,https://www.kap.org.tr/n2,ASELS,Özel Durum Açıklaması,tr
+N3,2025-04-17 14:05,TCMB,PPK politika faizini yüzde 46'ya yükseltti,https://www.tcmb.gov.tr/n3,,,tr
+N4,2025-05-10 11:00,KAP,Türk Hava Yolları bedelsiz sermaye artırımı başvurusu,https://www.kap.org.tr/n4,,Özel Durum Açıklaması,tr
