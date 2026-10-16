@@ -92,6 +92,7 @@ class ReplayReport:
 
 
 ToolRegistry = dict[str, Callable[..., dict]]
+DERIVED_TOOLS = frozenset({"build_evidence_bundle", "check_data_quality"})
 
 
 def replay_analysis(
@@ -100,6 +101,7 @@ def replay_analysis(
     tools: ToolRegistry,
     mode: Literal["deterministic", "regenerate"] = "deterministic",
     explain: Callable[[EvidenceBundle], str] | None = None,
+    derived_tools: frozenset[str] = DERIVED_TOOLS,
 ) -> ReplayReport:
     """Re-run every logged tool call with the same arguments and compare.
 
@@ -113,6 +115,8 @@ def replay_analysis(
     calls = [ToolCallRecord(**c) for c in rec["tool_calls"]]
     replayed, mismatched = [], []
     for c in calls:
+        if c.tool in derived_tools:
+            continue
         fn = tools.get(c.tool)
         if fn is None:
             mismatched.append(f"{c.call_id}:{c.tool}:missing")
@@ -122,6 +126,8 @@ def replay_analysis(
             mismatched.append(f"{c.call_id}:{c.tool}")
         replayed.append(c.model_copy(update={"output": out}))
     original = rec.get("evidence_bundle")
+    replayed = [c for c in replayed
+                if not (c.tool == "run_backtest" and c.state == "PREVIEW_STRATEGIES")]
     bundle = build_evidence_bundle(analysis_id, rec["ticker"], rec["as_of"], replayed,
                                    gate_status=rec.get("gate_status"),
                                    warnings=(original or {}).get("warnings", []))

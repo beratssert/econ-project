@@ -406,6 +406,11 @@ class ToolService:
         return make_bundle(analysis_id, ticker, as_of, calls, gate_status).model_dump(
             mode="json")
 
+    def registry(self) -> dict:
+        """Tool name -> callable returning the same JSON-safe output as `call` (for replay)."""
+        return {name: (lambda n: lambda **args: self.call(n, **args))(name)
+                for name in self.TOOL_NAMES}
+
     @staticmethod
     def new_analysis_id() -> str:
         return uuid.uuid4().hex[:12]
