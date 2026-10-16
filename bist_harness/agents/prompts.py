@@ -43,3 +43,9 @@ RETRY = (
     "Your previous explanation was rejected by the verifier: {reasons}. Rewrite it following "
     "the rules exactly."
 )
+
+FREE_CONCLUSION = (
+    "Tool outputs for {ticker} as of {as_of}:\n{outputs}\n\n"
+    "Choose exactly one analytical state from {states} and explain it in at most 150 words. "
+    'Return only JSON: {{"state": "<STATE>", "explanation": "<text>"}}'
+)

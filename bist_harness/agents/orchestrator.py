@@ -9,11 +9,12 @@ fallback), obtain the human decision and log the full record for replay.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from bist_harness.agents.prompts import COMMON, EXPLANATION, RETRY
+from bist_harness.agents.prompts import COMMON, EXPLANATION, FREE_CONCLUSION, RETRY
 from bist_harness.agents.specialists import (
     STATE_OWNER,
     AnalysisRequest,
@@ -22,6 +23,7 @@ from bist_harness.agents.specialists import (
     default_plan,
     validate_tool_call,
 )
+from bist_harness.backtest.actions import Action
 from bist_harness.evidence.citation import verify_explanation
 from bist_harness.evidence.models import EvidenceBundle
 from bist_harness.harness.states import TOOL_PERMISSIONS, WORKFLOW, HarnessStateMachine, State
@@ -58,6 +60,20 @@ def fallback_explanation(bundle: EvidenceBundle) -> str:
     return " ".join(lines)
 
 
+def parse_state_answer(text: str) -> tuple[str | None, str]:
+    """Parse {"state", "explanation"} JSON; unknown states map to None (unsupported)."""
+    raw = text.strip().strip("`")
+    try:
+        data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+    except (ValueError, TypeError):
+        return None, text
+    try:
+        state = Action(str(data.get("state", "")).strip().upper()).value
+    except ValueError:
+        state = None
+    return state, str(data.get("explanation", ""))
+
+
 @dataclass
 class AnalysisResult:
     analysis_id: str
@@ -88,6 +104,7 @@ class Orchestrator:
         propose_tools: bool = False,
         verify_explanations: bool = True,
         use_quality_gate: bool = True,
+        llm_decides_state: bool = False,
         run_id: str = "harness",
     ):
         self.service = service
@@ -96,6 +113,7 @@ class Orchestrator:
         self.reviewer = reviewer
         self.verify = verify_explanations
         self.use_gate = use_quality_gate
+        self.llm_decides_state = llm_decides_state
         self.run_id = run_id
         self.agents = build_agents(llm, propose_tools)
         self.propose_tools = propose_tools
@@ -172,6 +190,24 @@ class Orchestrator:
         res.used_fallback = True
         return fallback_explanation(bundle), True
 
+    def _free_conclusion(self, aid: str, req: AnalysisRequest, res: AnalysisResult,
+                         repeat_idx: int) -> tuple[str | None, str]:
+        """Version C: the LLM picks the state from raw tool outputs (no evidence rules)."""
+        outputs = [{"tool": c.tool, "output": c.output}
+                   for c in self.service.calls.get(aid, [])
+                   if c.tool not in ("build_evidence_bundle", "check_data_quality")]
+        prompt = FREE_CONCLUSION.format(
+            ticker=req.ticker, as_of=req.as_of,
+            outputs=json.dumps(outputs, default=str)[:12000],
+            states=[a.value for a in Action])
+        resp = self.llm.generate(prompt, system=COMMON, run_id=self.run_id,
+                                 repeat_idx=repeat_idx)
+        res.llm_calls += 1
+        res.explanation_attempts += 1
+        res.input_tokens += resp.input_tokens
+        res.output_tokens += resp.output_tokens
+        return parse_state_answer(resp.text)
+
     # ----------------------------------------------------------------- main loop
     def run(self, req: AnalysisRequest, repeat_idx: int = 0) -> AnalysisResult:
         t0 = time.perf_counter()
@@ -226,9 +262,18 @@ class Orchestrator:
                     as_of=req.as_of))
             # GENERATE_EXPLANATION
             sm.advance(State.GENERATE_EXPLANATION)
-            text, valid = self._explain(bundle, gate_status or "not run", req, res, repeat_idx)
-            record.explanation, record.explanation_valid = text, valid
-            record.agent_conclusion = bundle.proposed_state
+            if self.llm_decides_state and self.llm is not None:
+                state_answer, text = self._free_conclusion(aid, req, res, repeat_idx)
+                record.agent_conclusion = state_answer
+                record.explanation = text
+                record.explanation_valid = verify_explanation(
+                    text, bundle.committed_numbers(), bundle.committed_ids(),
+                    require_citation=False).valid
+            else:
+                text, valid = self._explain(bundle, gate_status or "not run", req, res,
+                                            repeat_idx)
+                record.explanation, record.explanation_valid = text, valid
+                record.agent_conclusion = bundle.proposed_state
             record.evidence_bundle = bundle
             # HUMAN_REVIEW
             sm.advance(State.HUMAN_REVIEW)

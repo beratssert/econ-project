@@ -127,7 +127,7 @@ def extract_numbers(text: str) -> tuple[list[NumberMention], list[tuple[int, int
 
 
 def candidate_values(evidence_numbers: list[float], unit: str = "plain",
-                     signed: bool = False) -> set[float]:
+                     signed: bool = False, derived: bool = True) -> set[float]:
     """Values a number with `unit` may legitimately take, derived from the evidence.
 
     percent: evidence values, fractions x100, and 100*k/n for integer counts
@@ -138,7 +138,9 @@ def candidate_values(evidence_numbers: list[float], unit: str = "plain",
     base = [float(v) for v in evidence_numbers if v is not None and math.isfinite(v)]
     cands = set(base)
     cands.update(v * 100 for v in base if abs(v) <= 1.5 and v != int(v))
-    if unit == "percent":
+    if not derived:
+        pass
+    elif unit == "percent":
         ints = [v for v in base if v == int(v) and v > 0]
         cands.update(100 * a / b for a, b in itertools.permutations(ints, 2) if a < b)
     elif unit in ("pp", "bp", "plain"):
@@ -151,19 +153,20 @@ def candidate_values(evidence_numbers: list[float], unit: str = "plain",
     return cands
 
 
-def _close(x: float, y: float, decimals: int) -> bool:
+def _close(x: float, y: float, decimals: int, rel_tol: float = REL_TOL) -> bool:
     half_unit = 0.5 * 10 ** (-decimals)
     return abs(x - y) <= half_unit + 1e-9 or (
-        y != 0 and abs(x - y) / abs(y) <= REL_TOL)
+        y != 0 and abs(x - y) / abs(y) <= rel_tol)
 
 
-def supported(mention: NumberMention, evidence_numbers: list[float]) -> bool:
+def supported(mention: NumberMention, evidence_numbers: list[float],
+              derived: bool = True, rel_tol: float = REL_TOL) -> bool:
     signed = mention.value < 0 or mention.raw.lstrip().startswith(("+", "-", "−"))
     unit = "pp" if mention.unit == "bp" else mention.unit
     value = mention.value / 100 if mention.unit == "bp" else mention.value
     decimals = mention.decimals + (2 if mention.unit == "bp" else 0)
-    return any(_close(value, c, decimals)
-               for c in candidate_values(evidence_numbers, unit, signed))
+    return any(_close(value, c, decimals, rel_tol)
+               for c in candidate_values(evidence_numbers, unit, signed, derived))
 
 
 def verify_explanation(
