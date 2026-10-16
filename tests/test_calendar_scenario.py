@@ -116,3 +116,15 @@ def test_evaluate_calendar_and_oos():
     assert h23["mean_after_cost"] == pytest.approx(h23["mean"] - COST)
     stab = oos_stability(train, test).set_index("hypothesis")
     assert bool(stab.loc["H2.1", "same_sign"]) is True
+
+
+def test_drift_adjustment_removes_unconditional_mean():
+    idx = pd.bdate_range("2021-01-04", periods=400)
+    rets = pd.DataFrame({"A": np.where(np.arange(400) % 4 == 0, -0.01, 0.006)}, index=idx)
+    cal = annotate_calendar(idx)
+    raw = evaluate_calendar(rets, cal, n_boot=50).set_index("hypothesis")
+    adj = evaluate_calendar(rets, cal, n_boot=50, drift_adjusted=True).set_index("hypothesis")
+    assert adj.loc["H2.5_1d", "mean"] != raw.loc["H2.5_1d", "mean"] or raw.loc["H2.5_1d", "n"] == 0
+    two_day = forward_compound(rets, 2)["A"].mean()
+    if raw.loc["H2.4", "n"]:
+        assert adj.loc["H2.4", "mean"] == pytest.approx(raw.loc["H2.4", "mean"] - two_day)

@@ -82,3 +82,17 @@ def test_report_written(inputs, guard, tmp_path):
     text = path.read_text()
     assert "Halit Dündar" in text and "Out-of-sample stability" in text
     assert "Test window access record" in text
+
+
+def test_robustness_is_logged_post_hoc(inputs, guard, tmp_path):
+    from bist_harness.research.runner import append_robustness_section, run_robustness
+
+    run_family(inputs, "F3", guard, open_test=True, n_boot=50)
+    res = run_robustness(inputs, "F3", guard, "nominal drift", n_boot=50)
+    access = res["test"]["access"].iloc[0]
+    assert access["status"] == "post-hoc" and access["repeat"]
+    assert "abn" not in res["train"]["main_adjusted"].columns[0]
+    path = tmp_path / "s3.md"
+    path.write_text("# x\n")
+    append_robustness_section("F3", res, path, "nominal drift")
+    assert "not pre-registered" in path.read_text()

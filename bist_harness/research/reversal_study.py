@@ -30,6 +30,22 @@ def market_regimes(benchmark_close: pd.Series) -> pd.DataFrame:
     return out
 
 
+def add_market_adjusted_strength(events: pd.DataFrame, benchmark_close: pd.Series,
+                                 horizons=(1, 3, 5, 10)) -> pd.DataFrame:
+    """abn_strength_h = (stock fwd return - XU100 fwd return over the same window) x direction.
+
+    Removes the common nominal-TRY drift (high inflation) that otherwise flatters bullish
+    events and penalizes bearish ones.
+    """
+    out = events.copy()
+    sign = _sign(out["direction"])
+    for h in horizons:
+        bench_fwd = (benchmark_close.shift(-h) / benchmark_close - 1)
+        b = out["date"].map(bench_fwd)
+        out[f"abn_strength_{h}d"] = (out[f"fwd_ret_{h}d"] - b) * sign
+    return out
+
+
 def _sign(direction: pd.Series) -> np.ndarray:
     return np.where(direction == "bearish", -1.0, 1.0)
 
@@ -85,11 +101,11 @@ def condition_mask(events: pd.DataFrame, conditions: list[str]) -> pd.Series:
 
 def single_vs_combined(
     events: pd.DataFrame, event_type: str, conditions: list[str], horizon: int = 5,
-    period=None, n_perm: int = 2000, alternative: str = "greater",
+    period=None, n_perm: int = 2000, alternative: str = "greater", measure: str = "strength",
 ) -> pd.DataFrame:
     """Compare the single-indicator event with the same event under combined conditions."""
     ev = non_overlapping(_period(events[events["event_type"] == event_type], period), horizon)
-    col = f"strength_{horizon}d" if f"strength_{horizon}d" in ev else f"fwd_ret_{horizon}d"
+    col = f"{measure}_{horizon}d" if f"{measure}_{horizon}d" in ev else f"fwd_ret_{horizon}d"
     ev = ev.dropna(subset=[col])
     mask = condition_mask(ev, conditions)
     rows = []
@@ -132,16 +148,22 @@ REVERSAL_HYPOTHESES = {
 }
 
 
-def evaluate_reversal(events: pd.DataFrame, period=None, n_boot: int = 1000) -> pd.DataFrame:
-    """One row per (hypothesis, horizon): direction-adjusted strength > 0 ?"""
+def evaluate_reversal(events: pd.DataFrame, period=None, n_boot: int = 1000,
+                      measure: str = "strength") -> pd.DataFrame:
+    """One row per (hypothesis, horizon): direction-adjusted strength > 0 ?
+
+    measure='abn_strength' uses market-adjusted strength (see add_market_adjusted_strength).
+    """
     ev = _period(events, period)
     rows = []
     for hid, spec in REVERSAL_HYPOTHESES.items():
         grp = ev[ev["event_type"] == spec["event"]]
         for h in spec["horizons"]:
             g = non_overlapping(grp, h)
-            col = f"strength_{h}d" if f"strength_{h}d" in g else f"fwd_ret_{h}d"
-            vals = g[col] if col.startswith("strength") else g[col] * _sign(g["direction"])
+            col = f"{measure}_{h}d" if f"{measure}_{h}d" in g else f"fwd_ret_{h}d"
+            if col not in g:
+                continue
+            vals = g[col] if col != f"fwd_ret_{h}d" else g[col] * _sign(g["direction"])
             s = summarize_outcomes(vals, g["date"], "greater", n_boot=n_boot)
             rows.append({"hypothesis": hid, "event_type": spec["event"], "horizon": h,
                          "raw_events": len(grp), **s.to_dict()})
@@ -151,7 +173,7 @@ def evaluate_reversal(events: pd.DataFrame, period=None, n_boot: int = 1000) -> 
         ("H3.3", "bb_lower_touch", ["supertrend_bearish", "below_cloud"], "less"),
     )
     for hid, et, conds, alt in combos:
-        comp = single_vs_combined(ev, et, conds, 5, alternative=alt)
+        comp = single_vs_combined(ev, et, conds, 5, alternative=alt, measure=measure)
         combined = comp.set_index("variant").loc["combined"]
         stats_cols = {k: combined[k] for k in comp.columns if k not in ("variant", "conditions")}
         rows.append({"hypothesis": hid, "event_type": f"{et}+{'+'.join(conds)}", "horizon": 5,

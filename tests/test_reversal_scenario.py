@@ -81,3 +81,20 @@ def test_evaluate_reversal_covers_hypotheses(events):
     table = evaluate_reversal(events, n_boot=100)
     assert {"H3.1", "H3.2", "H3.3", "H3.5", "H3.7", "H3.9", "H3.10"} <= set(table["hypothesis"])
     assert table["n"].ge(0).all()
+
+
+def test_market_adjusted_strength_removes_common_drift(events):
+    from bist_harness.research.reversal_study import add_market_adjusted_strength
+
+    idx = pd.bdate_range("2023-01-02", periods=30)
+    bench = pd.Series(100 * 1.01 ** np.arange(30), index=idx)  # +1% per day drift
+    ev = pd.DataFrame({"date": [idx[5], idx[6]], "direction": ["bullish", "bearish"],
+                       "fwd_ret_5d": [1.01 ** 5 - 1, 1.01 ** 5 - 1]})
+    out = add_market_adjusted_strength(ev, bench, horizons=(5,))
+    assert out["abn_strength_5d"].abs().max() < 1e-12
+    bench_full = make_ohlcv(500, seed=11)["close"]
+    adj = add_market_adjusted_strength(events, bench_full)
+    table = evaluate_reversal(adj, n_boot=50, measure="abn_strength")
+    raw = evaluate_reversal(adj, n_boot=50)
+    assert {"H3.1", "H3.2", "H3.3"} <= set(table["hypothesis"])
+    assert not np.allclose(table["mean"].fillna(0), raw["mean"].fillna(0))

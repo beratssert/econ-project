@@ -164,6 +164,8 @@ def detect_multiday_patterns(
     return patterns
 
 
+PATTERN_HORIZON = {"H2.3": 2, "H2.4": 2, "H2.5_1d": 1, "H2.5_3d": 3}
+
 PATTERN_SPECS = {
     # id: (alternative, tradable)
     "H2.1": ("two-sided", False),
@@ -192,8 +194,13 @@ def evaluate_calendar(
     n_boot: int = 1000,
     exclude_half_days: bool = False,
     exclude_post_holiday: bool = False,
+    drift_adjusted: bool = False,
 ) -> pd.DataFrame:
-    """One row per pre-registered calendar hypothesis for the given period."""
+    """One row per pre-registered calendar hypothesis for the given period.
+
+    drift_adjusted: subtract each ticker's unconditional mean k-day return in the same period
+    from the multi-day pattern outcomes (removes nominal-TRY drift).
+    """
     outcomes = {
         "H2.1": weekday_outcomes(returns, calendar, "Mon", exclude_half_days,
                                  exclude_post_holiday),
@@ -205,6 +212,10 @@ def evaluate_calendar(
     for pid, out in outcomes.items():
         alt, tradable = PATTERN_SPECS[pid]
         out = _period(out, period)
+        if drift_adjusted and pid in PATTERN_HORIZON:
+            fwd = forward_compound(returns, PATTERN_HORIZON[pid])
+            fwd = fwd.loc[pd.Timestamp(period[0]):pd.Timestamp(period[1])] if period else fwd
+            out = out.assign(value=out["value"] - out["ticker"].map(fwd.mean()))
         s = summarize_outcomes(out["value"], out["date"], alt, n_boot=n_boot)
         rows.append({
             "hypothesis": pid, "alternative": alt, **s.to_dict(),

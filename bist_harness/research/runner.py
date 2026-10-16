@@ -16,6 +16,7 @@ from bist_harness.events.reversal import calculate_reversal_strength, detect_rev
 from bist_harness.research.calendar_patterns import daily_returns, evaluate_calendar, oos_stability
 from bist_harness.research.preregistration import TestWindowGuard, load_hypotheses
 from bist_harness.research.reversal_study import (
+    add_market_adjusted_strength,
     band_summary,
     evaluate_reversal,
     market_regimes,
@@ -59,9 +60,11 @@ def prepare_inputs(ds, tickers: list[str] | None = None) -> ResearchInputs:
         df = ds.prices[t]
         ev = detect_reversal_events(df, t, indicators=ds.indicators(t))
         frames.append(calculate_reversal_strength(df, ev))
-    events = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-    returns = daily_returns({t: ds.prices[t]["adj_close"] for t in tickers})
     bench = ds.benchmark["adj_close"]
+    events = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if len(events):
+        events = add_market_adjusted_strength(events, bench)
+    returns = daily_returns({t: ds.prices[t]["adj_close"] for t in tickers})
     return ResearchInputs(ds.calendar.index, ds.calendar, sector_long, outcomes, events,
                           returns, bench, market_regimes(bench), tickers)
 
@@ -116,6 +119,53 @@ def run_family(inp: ResearchInputs, family: str, guard: TestWindowGuard | None,
         results["test"] = family_tables(inp, family, TEST, n_boot, alpha)
         results["test"]["access"] = pd.DataFrame([record.__dict__])
     return results
+
+
+ROBUSTNESS = {
+    "F2": "multi-day pattern outcomes minus each ticker's unconditional mean k-day return",
+    "F3": "event strength measured against XU100 over the same window (market-adjusted)",
+}
+
+
+def robustness_tables(inp: ResearchInputs, family: str, period: tuple, n_boot: int = 1000,
+                      alpha: float = 0.10) -> dict[str, pd.DataFrame]:
+    """Drift-adjusted versions of the main tables (post-hoc robustness, not pre-registered)."""
+    lo, hi = pd.Timestamp(period[0]), pd.Timestamp(period[1])
+    if family == "F2":
+        main = evaluate_calendar(inp.returns.loc[lo:hi], inp.calendar, inp.benchmark_close,
+                                 period=period, n_boot=n_boot, drift_adjusted=True)
+    elif family == "F3":
+        main = evaluate_reversal(inp.events, period=period, n_boot=n_boot,
+                                 measure="abn_strength")
+    else:
+        raise ValueError(f"no robustness variant for {family}")
+    return {"main_adjusted": _fdr(main, alpha)}
+
+
+def run_robustness(inp: ResearchInputs, family: str, guard: TestWindowGuard, reason: str,
+                   n_boot: int = 1000) -> dict[str, dict[str, pd.DataFrame]]:
+    """Adjusted tables for all periods; the test look is logged as a post-hoc repeat."""
+    alpha = load_hypotheses().attrs["fdr_alpha"]
+    results = {name: robustness_tables(inp, family, period, n_boot, alpha)
+               for name, period in PERIODS.items()}
+    record = guard.open(family, f"{family} robustness", repeat_reason=reason)
+    results["test"] = robustness_tables(inp, family, TEST, n_boot, alpha)
+    results["test"]["access"] = pd.DataFrame([record.__dict__])
+    return results
+
+
+def append_robustness_section(family: str, results: dict, path: Path, reason: str) -> Path:
+    lines = ["", "## Post-hoc robustness check (not pre-registered)", "",
+             f"Adjustment: {ROBUSTNESS[family]}. Reason: {reason}. The test window was opened a "
+             "second time for this check; the access is logged and marked post-hoc, so these "
+             "test results are exploratory.", ""]
+    for period in ("train", "validation", "test"):
+        lines += [f"### {period.title()} (adjusted)", "",
+                  _table(results[period]["main_adjusted"], MAIN_COLS), ""]
+    lines += ["Test window access record:", "", _table(results["test"]["access"]), ""]
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    return path
 
 
 def _table(df: pd.DataFrame, cols: list[str] | None = None) -> str:
