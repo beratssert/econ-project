@@ -89,3 +89,11 @@ def test_golden_set_error_rates():
     # measured and reported; pp differences of two evidence values can coincide with a
     # near-miss, which is the known residual false-accept source
     assert far <= 0.15
+
+
+def test_forward_looking_language_rejected():
+    res = verify_explanation("The stock will rise 8.5% [E1].", [8.5], IDS)
+    assert not res.valid and "advice" in res.reasons[-1]
+    assert not verify_explanation("Target price reached [E1].", [], IDS).valid
+    ok = "Lag is 8.5 pp [E1]. Historical evidence only; no guarantee of future return."
+    assert verify_explanation(ok, [8.5], IDS).valid

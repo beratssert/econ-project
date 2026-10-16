@@ -127,3 +127,8 @@ def test_unresolvable_claim_is_unverifiable():
     feats = extract_speech_features(load_transcripts(FIX / "transcript_sample.jsonl"), _llm())
     checked = verify_numeric_claims(feats, lambda *a: None)
     assert set(checked["status"]) == {"unverifiable", "opinion"}
+
+
+def test_get_news_events_empty_keeps_columns(tagged):
+    out = get_news_events(tagged, "2025-05-09", ticker="MAVI")
+    assert out.empty and "headline" in out.columns

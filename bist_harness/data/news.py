@@ -140,9 +140,9 @@ def get_news_events(
     df = tagged[(tagged["available_from"] <= t)
                 & (tagged["available_from"] > t - pd.Timedelta(days=lookback_days))]
     if ticker:
-        df = df[df["tickers"].map(lambda xs: ticker in xs)]
+        df = df.loc[df["tickers"].map(lambda xs: ticker in xs).astype(bool).to_numpy()]
     if topic:
-        df = df[df["categories"].map(lambda xs: topic in xs)]
+        df = df.loc[df["categories"].map(lambda xs: topic in xs).astype(bool).to_numpy()]
     return df.reset_index(drop=True)
 
 

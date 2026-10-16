@@ -401,7 +401,8 @@ class ToolService:
     def build_evidence_bundle(self, analysis_id: str, ticker: str, as_of: str,
                               gate_status: str | None = None) -> dict:
         calls = [c for c in self.calls.get(analysis_id, [])
-                 if c.tool not in ("build_evidence_bundle", "check_data_quality")]
+                 if c.tool not in ("build_evidence_bundle", "check_data_quality")
+                 and not (c.tool == "run_backtest" and c.state == "PREVIEW_STRATEGIES")]
         return make_bundle(analysis_id, ticker, as_of, calls, gate_status).model_dump(
             mode="json")
 

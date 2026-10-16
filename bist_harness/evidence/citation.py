@@ -31,6 +31,13 @@ NUMBER_RE = re.compile(
 YUZDE_RE = re.compile(r"yüzde\s+(?P<num>\d+(?:[.,]\d+)?)", re.IGNORECASE)
 RATIO_RE = re.compile(r"(?<![\w.])(?P<k>\d+)\s*/\s*(?P<n>\d+)(?![\w.])")
 EVIDENCE_ID_RE = re.compile(r"\bE(\d+)\b")
+ADVICE_RE = re.compile(
+    r"\b(will (?:rise|fall|increase|decrease|go up|go down|outperform|reach)|guarantee[ds]?|"
+    r"certainly|target price|price target|you should|we recommend|recommend(?:ed)? (?:buying|"
+    r"selling)|(?:strong )?buy now|sell now|investment advice:)\b",
+    re.IGNORECASE,
+)
+DISCLAIMER_RE = re.compile(r"no guarantee of future return", re.IGNORECASE)
 SKIP_RES = [
     re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
     re.compile(r"\b\d{1,2}[./]\d{1,2}[./]\d{4}\b"),
@@ -174,6 +181,7 @@ def verify_explanation(
         if not (k in base and n in base):
             unsupported.append(NumberMention(f"{k}/{n}", k / n if n else math.nan, "ratio", 0,
                                              -1))
+    advice = [m.group(0) for m in ADVICE_RE.finditer(DISCLAIMER_RE.sub("", text))]
     cited = {f"E{m}" for m in EVIDENCE_ID_RE.findall(text)}
     unknown = cited - set(evidence_ids)
     reasons = []
@@ -183,4 +191,6 @@ def verify_explanation(
         reasons.append("unknown evidence ids: " + ", ".join(sorted(unknown)))
     if require_citation and not cited:
         reasons.append("no evidence cited")
+    if advice:
+        reasons.append("forward-looking or advice language: " + ", ".join(advice))
     return VerificationResult(mentions, unsupported, cited, unknown, not reasons, reasons)
