@@ -121,8 +121,13 @@ def run_family(inp: ResearchInputs, family: str, guard: TestWindowGuard | None,
 def _table(df: pd.DataFrame, cols: list[str] | None = None) -> str:
     if df is None or len(df) == 0:
         return "_no rows_"
-    view = df[[c for c in cols if c in df.columns]] if cols else df
-    return view.round(4).to_markdown(index=False)
+    view = (df[[c for c in cols if c in df.columns]] if cols else df).copy()
+    for col in view.columns:
+        if pd.api.types.is_datetime64_any_dtype(view[col]):
+            view[col] = view[col].dt.strftime("%Y-%m-%d")
+        elif pd.api.types.is_float_dtype(view[col]):
+            view[col] = view[col].round(4)
+    return view.to_markdown(index=False)
 
 
 MAIN_COLS = ["hypothesis", "lookback", "horizon", "event_type", "alternative", "n",
@@ -130,6 +135,27 @@ MAIN_COLS = ["hypothesis", "lookback", "horizon", "event_type", "alternative", "
              "mean_ci_low", "mean_ci_high", "p_cluster_bootstrap", "q_value", "fdr_reject",
              "false_positive_rate", "median_catch_up", "p_random_baseline", "mean_after_cost",
              "small_sample"]
+
+METHOD_NOTES = {
+    "F1": ("Laggard: bottom 20% of the leave-one-out peer group over the lookback while the "
+           "peer median return is positive. Outcome: forward return minus the peer median "
+           "forward return. Signals thinned to non-overlapping events per ticker (cooldown = "
+           "horizon); inference with day-clustered bootstrap, random same-size baseline and "
+           "Benjamini-Hochberg FDR within the family. False positives are laggards that kept "
+           "underperforming."),
+    "F2": ("Close-to-close adjusted returns of the 30-stock universe. Weekday tests compare a "
+           "weekday with the ticker's other days (a strong day mechanically mirrors onto the "
+           "others). Sequences use trading days and are broken by multi-day closures; only "
+           "full five-day weeks are used for weekday sequences. Tradable patterns are also "
+           "shown after a 0.5% round-trip cost. Sensitivity: half days and post-holiday "
+           "sessions removed."),
+    "F3": ("Events from detect_reversal_events; strength = forward return x direction "
+           "(bearish events succeed when price falls). Events thinned to non-overlapping "
+           "windows per ticker and type; day-clustered inference; H3.2/H3.3 compare combined "
+           "conditions against the remaining events of the same type (permutation test). "
+           "Regimes: XU100 above/below its 50-day SMA; 20-day XU100 volatility above/below "
+           "its trailing median."),
+}
 
 TITLES = {"F1": "Scenario 1 — Sector Laggard / Catch-Up",
           "F2": "Scenario 2 — Weekday and Multi-Day Patterns",
@@ -139,7 +165,7 @@ TITLES = {"F1": "Scenario 1 — Sector Laggard / Catch-Up",
 def write_family_report(family: str, results: dict, path: Path, notes: str = "") -> Path:
     lines = [f"# {TITLES[family]}", "", f"Team: {TEAM}", "",
              "Educational research output; historical evidence only, not investment advice.",
-             "", notes, ""]
+             "", "## Method", "", METHOD_NOTES[family], "", notes, ""]
     for period in ("train", "validation", "test"):
         if period not in results:
             lines += [f"## {period.title()}", "", "_Held-out test window not opened yet._", ""]
