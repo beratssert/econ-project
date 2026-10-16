@@ -1,0 +1,143 @@
+# Study universe (assignment section 5) and price-only peer pool.
+# Universe tickers receive signals and reports. Peer-pool tickers are only used to
+# make sector medians robust; they never receive signals.
+# Index membership must be re-validated for each analysis date (see membership_checked_on).
+
+membership_checked_on: "2026-10-16"
+min_peers: 3
+
+broad_groups:
+  Financials:
+    - Banking
+    - Holding / Investment
+    - Insurance
+    - Brokerage / Capital Markets
+    - Real Estate Investment Trust
+  Industrials:
+    - Technology / Defense
+    - Basic Metals / Steel
+    - Automotive
+    - Construction
+    - Cement
+    - Durables / Machinery
+  Energy & Materials:
+    - Petroleum / Refining
+    - Petrochemicals
+    - Chemicals / Plastics
+    - Chemicals / Fertilizer
+    - Mining
+    - Electric Utilities
+  Consumer:
+    - Retail Trade
+    - Retail / Apparel
+    - Food & Beverage
+  Services:
+    - Transportation / Airlines
+    - Telecommunications
+    - Healthcare
+    - Healthcare / Pharmaceuticals
+
+# Yahoo sector indices. Used only as the last peer fallback; they contain the stock itself.
+sector_indices:
+  Banking: XBANK.IS
+  Holding / Investment: XHOLD.IS
+  Insurance: XSGRT.IS
+  Brokerage / Capital Markets: XAKUR.IS
+  Real Estate Investment Trust: XGMYO.IS
+  Technology / Defense: XUTEK.IS
+  Basic Metals / Steel: XMANA.IS
+  Automotive: XMESY.IS
+  Construction: XINSA.IS
+  Cement: XTAST.IS
+  Durables / Machinery: XMESY.IS
+  Petroleum / Refining: XKMYA.IS
+  Petrochemicals: XKMYA.IS
+  Chemicals / Plastics: XKMYA.IS
+  Chemicals / Fertilizer: XKMYA.IS
+  Mining: XMADN.IS
+  Electric Utilities: XELKT.IS
+  Retail Trade: XTCRT.IS
+  Retail / Apparel: XTCRT.IS
+  Food & Beverage: XGIDA.IS
+  Transportation / Airlines: XULAS.IS
+  Telecommunications: XILTM.IS
+  Healthcare: XUHIZ.IS
+  Healthcare / Pharmaceuticals: XKMYA.IS
+
+universe:
+  - {ticker: ASELS, sector: Technology / Defense}
+  - {ticker: TUPRS, sector: Petroleum / Refining}
+  - {ticker: BIMAS, sector: Retail Trade}
+  - {ticker: THYAO, sector: Transportation / Airlines}
+  - {ticker: AKBNK, sector: Banking}
+  - {ticker: KCHOL, sector: Holding / Investment}
+  - {ticker: EREGL, sector: Basic Metals / Steel}
+  - {ticker: TCELL, sector: Telecommunications}
+  - {ticker: CCOLA, sector: Food & Beverage}
+  - {ticker: MGROS, sector: Retail Trade}
+  - {ticker: SASA, sector: Chemicals / Plastics}
+  - {ticker: TRALT, sector: Mining}
+  - {ticker: FROTO, sector: Automotive}
+  - {ticker: ENKAI, sector: Construction}
+  - {ticker: PGSUS, sector: Transportation / Airlines}
+  - {ticker: MPARK, sector: Healthcare}
+  - {ticker: EKGYO, sector: Real Estate Investment Trust}
+  - {ticker: GUBRF, sector: Chemicals / Fertilizer}
+  - {ticker: TURSG, sector: Insurance}
+  - {ticker: ENJSA, sector: Electric Utilities}
+  - {ticker: TTKOM, sector: Telecommunications}
+  - {ticker: OYAKC, sector: Cement}
+  - {ticker: AKSEN, sector: Electric Utilities}
+  - {ticker: ISMEN, sector: Brokerage / Capital Markets}
+  - {ticker: ARCLK, sector: Durables / Machinery}
+  - {ticker: ECILC, sector: Healthcare / Pharmaceuticals}
+  - {ticker: MAVI, sector: Retail / Apparel}
+  - {ticker: PETKM, sector: Petrochemicals}
+  - {ticker: TOASO, sector: Automotive}
+  - {ticker: KRDMD, sector: Basic Metals / Steel}
+
+# Candidate price-only peers; data availability/liquidity is verified in the data layer.
+peer_pool:
+  - {ticker: GARAN, sector: Banking}
+  - {ticker: ISCTR, sector: Banking}
+  - {ticker: YKBNK, sector: Banking}
+  - {ticker: VAKBN, sector: Banking}
+  - {ticker: HALKB, sector: Banking}
+  - {ticker: SAHOL, sector: Holding / Investment}
+  - {ticker: DOHOL, sector: Holding / Investment}
+  - {ticker: ALARK, sector: Holding / Investment}
+  - {ticker: TAVHL, sector: Transportation / Airlines}
+  - {ticker: CLEBI, sector: Transportation / Airlines}
+  - {ticker: DOAS, sector: Automotive}
+  - {ticker: OTKAR, sector: Automotive}
+  - {ticker: TTRAK, sector: Automotive}
+  - {ticker: SOKM, sector: Retail Trade}
+  - {ticker: VESTL, sector: Durables / Machinery}
+  - {ticker: AEFES, sector: Food & Beverage}
+  - {ticker: ULKER, sector: Food & Beverage}
+  - {ticker: CIMSA, sector: Cement}
+  - {ticker: ANSGR, sector: Insurance}
+  - {ticker: AKGRT, sector: Insurance}
+  - {ticker: AGESA, sector: Insurance}
+  - {ticker: HEKTS, sector: Chemicals / Fertilizer}
+  - {ticker: AYGAZ, sector: Petroleum / Refining}
+  - {ticker: ZOREN, sector: Electric Utilities}
+  - {ticker: ISDMR, sector: Basic Metals / Steel}
+  - {ticker: BRSAN, sector: Basic Metals / Steel}
+
+# Priority subset for manual fundamental data entry (Scenario 4).
+fundamental_priority:
+  - TUPRS
+  - ASELS
+  - BIMAS
+  - MGROS
+  - THYAO
+  - PGSUS
+  - EREGL
+  - TCELL
+  - TTKOM
+  - FROTO
+  - TOASO
+  - ARCLK
+  - CCOLA
+  - AKBNK
