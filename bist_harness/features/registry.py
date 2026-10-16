@@ -1,0 +1,112 @@
+"""Feature registry: name, group, description and source for the data dictionary."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+FEATURES: list[dict] = [
+    # market data
+    {"name": "open/high/low/close", "group": "market", "source": "Yahoo Finance",
+     "description": "Raw daily prices (TRY); adjusted via adj_close/close factor", "unit": "TRY"},
+    {"name": "adj_close", "group": "market", "source": "Yahoo Finance + cleaning",
+     "description": "Adjusted close; suspected unadjusted corporate actions repaired",
+     "unit": "TRY"},
+    {"name": "volume", "group": "market", "source": "Yahoo Finance",
+     "description": "Daily traded shares", "unit": "shares"},
+    # returns and risk
+    {"name": "ret_{1,5,10,20,60}d", "group": "returns", "source": "derived",
+     "description": "Adjusted close-to-close return over the window", "unit": "fraction"},
+    {"name": "vol_{20,60}d_ann", "group": "risk", "source": "derived",
+     "description": "Annualized std of daily log returns", "unit": "fraction"},
+    {"name": "volume_z_20d", "group": "activity", "source": "derived",
+     "description": "Volume z-score vs trailing 20 sessions", "unit": "z"},
+    {"name": "ret_1d_z", "group": "returns", "source": "derived",
+     "description": "Daily return divided by prior 60-day return std", "unit": "z"},
+    {"name": "down_streak/up_streak", "group": "calendar", "source": "derived",
+     "description": "Consecutive down/up sessions ending today", "unit": "sessions"},
+    # sector relative
+    {"name": "peer_median_ret_{w}d", "group": "sector", "source": "derived",
+     "description": "Median return of leave-one-out peers", "unit": "fraction"},
+    {"name": "lag_score_{w}d", "group": "sector", "source": "derived",
+     "description": "Stock return minus leave-one-out peer median", "unit": "fraction"},
+    {"name": "peer_rank_pct_{w}d", "group": "sector", "source": "derived",
+     "description": "Share of peers with lower return", "unit": "fraction"},
+    {"name": "rel_benchmark_{w}d", "group": "sector", "source": "derived",
+     "description": "Stock return minus XU100 return", "unit": "fraction"},
+    {"name": "peer_tier/includes_self", "group": "sector", "source": "universe.yaml",
+     "description": "Peer fallback tier used; True if benchmark contains the stock",
+     "unit": "label"},
+    # technical
+    {"name": "sma_{20,50,200}/ema_{12,26,50}", "group": "trend", "source": "derived",
+     "description": "Simple/exponential moving averages of adjusted close", "unit": "TRY"},
+    {"name": "kama, kama_slope_atr, kama_state", "group": "trend", "source": "derived",
+     "description": "Kaufman adaptive MA (10,2,30), slope in ATR units, rising/flattening/"
+                    "falling", "unit": "TRY / ATR / label"},
+    {"name": "kama_cross_up/down, kama_distance", "group": "trend", "source": "derived",
+     "description": "Close crossing KAMA; close/KAMA - 1", "unit": "flag / fraction"},
+    {"name": "rsi", "group": "momentum", "source": "derived",
+     "description": "Wilder RSI(14)", "unit": "0-100"},
+    {"name": "macd, macd_signal, macd_hist", "group": "momentum", "source": "derived",
+     "description": "MACD(12,26,9)", "unit": "TRY"},
+    {"name": "bb_mid/upper/lower, bb_bandwidth, bb_pct_b", "group": "volatility",
+     "source": "derived", "description": "Bollinger(20, 2 std, ddof=0)", "unit": "TRY / ratio"},
+    {"name": "atr, atr_pct, vol_regime", "group": "volatility", "source": "derived",
+     "description": "Wilder ATR(14), ATR/close, trailing-percentile regime low/normal/high",
+     "unit": "TRY / fraction / label"},
+    {"name": "st_line, st_state, st_flip, st_bars_in_state", "group": "trend_state",
+     "source": "derived", "description": "Supertrend(10, 3)", "unit": "TRY / label"},
+    {"name": "tenkan, kijun, senkou_a/b, cloud_position, tk_relation", "group": "cloud",
+     "source": "derived",
+     "description": "Ichimoku(9,26,52); spans displaced 26 sessions forward; chikou excluded",
+     "unit": "TRY / label"},
+    {"name": "support, resistance (+strength, touches, distance)", "group": "structure",
+     "source": "derived",
+     "description": "Nearest zone from pivots confirmed 5 sessions later, ATR clustering",
+     "unit": "TRY / score"},
+    {"name": "volume_regime", "group": "activity", "source": "derived",
+     "description": "low/normal/high by 20-day volume z-score (-1, +1)", "unit": "label"},
+    # calendar
+    {"name": "weekday, is_half_day, is_short_week, post_holiday, sequence_break",
+     "group": "calendar", "source": "exchange_calendars XIST",
+     "description": "Session labels for calendar research", "unit": "label"},
+    # fundamentals
+    {"name": "revenue/ebitda/net_income_growth_ytd", "group": "fundamental",
+     "source": "Fintables/KAP (manual)",
+     "description": "YTD vs prior-year YTD comparative from the same report", "unit": "fraction"},
+    {"name": "ebitda_margin, net_margin (+_change)", "group": "fundamental",
+     "source": "derived", "description": "Margins and change vs comparative", "unit": "fraction"},
+    {"name": "roe, roa", "group": "fundamental", "source": "derived",
+     "description": "Annualized YTD net income / equity or assets", "unit": "fraction"},
+    {"name": "net_debt_to_ebitda, debt_to_equity", "group": "fundamental", "source": "derived",
+     "description": "Leverage (non-banks only)", "unit": "ratio"},
+    {"name": "current_ratio, quick_ratio", "group": "fundamental", "source": "derived",
+     "description": "Liquidity (non-banks only)", "unit": "ratio"},
+    {"name": "pe, pb, ev_ebitda", "group": "fundamental", "source": "derived",
+     "description": "Valuation at the close of the first session after disclosure",
+     "unit": "ratio"},
+    {"name": "ocf_conversion", "group": "fundamental", "source": "derived",
+     "description": "Operating cash flow / net income (YTD)", "unit": "ratio"},
+    {"name": "available_from", "group": "fundamental", "source": "KAP timestamp",
+     "description": "First session close after disclosure (point-in-time key)", "unit": "date"},
+    # macro
+    {"name": "usd_try, eur_try (+_chg_20d)", "group": "macro", "source": "TCMB EVDS / Yahoo",
+     "description": "FX level and 20-session change", "unit": "TRY / fraction"},
+    {"name": "policy_rate (+_chg_3m)", "group": "macro", "source": "TCMB",
+     "description": "One-week repo rate by effective date", "unit": "percent"},
+    {"name": "fed_upper, fed_lower", "group": "macro", "source": "FRED",
+     "description": "Fed funds target range", "unit": "percent"},
+    {"name": "cpi_yoy, cpi_mom, real_policy_rate", "group": "macro", "source": "TUIK via EVDS",
+     "description": "CPI changes available from release day (3rd of next month)",
+     "unit": "percent"},
+    # context
+    {"name": "news: categories, tickers, macro_topics", "group": "news",
+     "source": "KAP / legal feeds",
+     "description": "Rule-based tags; original headline, URL and timestamp kept", "unit": "tags"},
+    {"name": "speech: topics, claims, stance, uncertainty, claim status", "group": "speech",
+     "source": "Instructor-approved videos",
+     "description": "LLM-extracted, numeric claims verified against tools", "unit": "tags"},
+]
+
+
+def feature_table() -> pd.DataFrame:
+    return pd.DataFrame(FEATURES)
