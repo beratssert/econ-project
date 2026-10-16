@@ -20,7 +20,8 @@ QUESTION = ("Find BIST 100 stocks that are lagging a strong sector but may be en
             "historically favorable catch-up state.")
 
 
-def screen_laggards(service: ToolService, as_of: str, window: int = 20) -> pd.DataFrame:
+def screen_laggards(service: ToolService, as_of: str, window: int = 20,
+                    require_strong_sector: bool = True) -> pd.DataFrame:
     """Rank every universe stock against its peers and keep laggards of strong sectors."""
     rows = []
     for t in service.ds.universe_tickers:
@@ -34,7 +35,7 @@ def screen_laggards(service: ToolService, as_of: str, window: int = 20) -> pd.Da
     df = pd.DataFrame(rows)
     if df.empty:
         return df
-    strong = df["peer_median_ret"].fillna(-1) > 0
+    strong = df["peer_median_ret"].fillna(-1) > 0 if require_strong_sector else True
     lag = df["label"] == "laggard"
     return df[strong & lag & ~df["includes_self"]].sort_values("lag_score").reset_index(drop=True)
 
@@ -47,8 +48,8 @@ class DemoOutput:
 
 
 def run_demo(service: ToolService, llm, store: MemoryStore, reviewer, as_of: str,
-             top: int = 3) -> DemoOutput:
-    screen = screen_laggards(service, as_of)
+             top: int = 3, require_strong_sector: bool = True) -> DemoOutput:
+    screen = screen_laggards(service, as_of, require_strong_sector=require_strong_sector)
     orch = Orchestrator(service, llm, store, reviewer, run_id="demo")
     results = [orch.run(AnalysisRequest(ticker=t, as_of=as_of, question=QUESTION))
                for t in screen["ticker"].head(top)]

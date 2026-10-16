@@ -22,6 +22,8 @@ def main() -> None:
     ap.add_argument("--top", type=int, default=3)
     ap.add_argument("--auto", action="store_true", help="use the deterministic policy reviewer")
     ap.add_argument("--no-llm", action="store_true", help="template explanations only")
+    ap.add_argument("--include-weak", action="store_true",
+                    help="also analyze laggards whose peer group is not strong")
     args = ap.parse_args()
 
     llm = None
@@ -33,7 +35,12 @@ def main() -> None:
     service = ToolService(load_tool_context())
     store = MemoryStore()
     print(f"Question: {QUESTION}\nAnalysis date: {args.as_of}\n")
-    out = run_demo(service, llm, store, reviewer, args.as_of, args.top)
+    out = run_demo(service, llm, store, reviewer, args.as_of, args.top,
+                   require_strong_sector=not args.include_weak)
+    if out.screen.empty:
+        print("No laggards of strong peer groups at this date: the harness proposes no "
+              "catch-up candidate. Try another --as-of or --include-weak.")
+        return
     print("Screen (laggards of strong peer groups):")
     print(out.screen[["ticker", "lag_score", "peer_median_ret", "peer_tier"]].to_string())
     for r in out.results:
