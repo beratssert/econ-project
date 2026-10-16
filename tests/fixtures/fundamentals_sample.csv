@@ -1,0 +1,5 @@
+ticker,fiscal_period,period_end,disclosure_ts,is_bank,revenue_ytd,revenue_ytd_prev,ebitda_ytd,ebitda_ytd_prev,net_income_ytd,net_income_ytd_prev,operating_cf_ytd,operating_cf_ytd_prev,net_interest_income_ytd,net_interest_income_ytd_prev,total_assets,total_equity,total_debt,cash,current_assets,current_liabilities,inventories,shares_outstanding,loans,deposits,source_url,entered_by,notes
+TUPRS,2024Q4,2024-12-31,2025-03-03 18:45,false,1000,900,120,100,60,50,90,70,,,2000,800,500,200,900,600,300,192.7,,,https://www.kap.org.tr/x,HBS,sample
+TUPRS,2025Q1,2025-03-31,2025-05-08 17:30,false,260,240,30,28,15,14,20,25,,,2100,820,480,210,950,610,310,192.7,,,https://www.kap.org.tr/y,HBS,sample
+TUPRS,2025Q2,2025-06-30,2025-08-09 10:15,false,540,500,66,55,33,28,50,45,,,2150,840,450,230,980,615,305,192.7,,,https://www.kap.org.tr/z,HBS,saturday disclosure
+AKBNK,2025Q1,2025-03-31,2025-05-05 09:00,true,,,,,12,10,,,40,35,5000,600,,,,,,5200,3000,3500,https://www.kap.org.tr/b,HD,bank sample
