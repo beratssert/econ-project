@@ -1,0 +1,56 @@
+# Macro series, sources and publication (availability) rules.
+# release_rule:
+#   same_session     value dated d is known by the 18:00 close of d (or next session if d closed)
+#   monthly_day3     monthly value for month M is released on day 3 of M+1 at 10:00 (TUIK CPI);
+#                    available at the close of the first session on/after that day
+# Overrides for actual release dates can be added to data/manual/macro/release_overrides.csv.
+
+series:
+  usd_try:
+    description: USD/TRY indicative buying rate (TCMB, published ~15:30)
+    source: evds
+    code: TP.DK.USD.A.YTL
+    fallback: {source: yahoo, code: "USDTRY=X"}
+    frequency: daily
+    release_rule: same_session
+    stale_after_days: 7
+  eur_try:
+    description: EUR/TRY indicative buying rate (TCMB, published ~15:30)
+    source: evds
+    code: TP.DK.EUR.A.YTL
+    fallback: {source: yahoo, code: "EURTRY=X"}
+    frequency: daily
+    release_rule: same_session
+    stale_after_days: 7
+  policy_rate:
+    description: TCMB one-week repo rate, effective dates (decision announced the day before)
+    source: csv
+    path: data/manual/macro/tcmb_policy_rate.csv
+    date_column: effective_date
+    value_column: policy_rate
+    frequency: event
+    release_rule: same_session
+    stale_after_days: null
+  fed_upper:
+    description: Federal funds target range upper limit (FRED DFEDTARU)
+    source: fred
+    code: DFEDTARU
+    frequency: daily
+    release_rule: same_session
+    stale_after_days: 10
+  fed_lower:
+    description: Federal funds target range lower limit (FRED DFEDTARL)
+    source: fred
+    code: DFEDTARL
+    frequency: daily
+    release_rule: same_session
+    stale_after_days: 10
+  cpi_index:
+    description: TUIK consumer price index (EVDS; verify code after TUIK 2025=100 rebasing)
+    source: evds
+    code: TP.FG.J0
+    frequency: monthly
+    release_rule: monthly_day3
+    stale_after_days: 70
+
+fx_stress_threshold_20d: 0.05

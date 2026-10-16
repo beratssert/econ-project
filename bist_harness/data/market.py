@@ -29,7 +29,9 @@ class MarketDataError(RuntimeError):
 
 
 def yahoo_symbol(ticker: str) -> str:
-    return ticker if "." in ticker or ticker.startswith("^") else f"{ticker}.IS"
+    if "." in ticker or "=" in ticker or ticker.startswith("^"):
+        return ticker
+    return f"{ticker}.IS"
 
 
 def yfinance_fetcher(symbol: str, start: date, end: date) -> pd.DataFrame:

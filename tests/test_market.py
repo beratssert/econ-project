@@ -50,6 +50,7 @@ class CountingFetcher:
 def test_yahoo_symbol_mapping():
     assert yahoo_symbol("ASELS") == "ASELS.IS"
     assert yahoo_symbol("XBANK.IS") == "XBANK.IS"
+    assert yahoo_symbol("USDTRY=X") == "USDTRY=X"
 
 
 def test_normalize_handles_multiindex_and_timezone():
