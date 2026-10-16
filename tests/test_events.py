@@ -93,3 +93,41 @@ def test_non_overlapping_filter():
     assert kept.attrs["raw_count"] == 6 and kept.attrs["kept_count"] == 3
     other = pd.DataFrame({"ticker": ["T", "U"], "event_type": "x", "bar": [0, 1]})
     assert len(non_overlapping(other, 5)) == 2  # different tickers are independent here
+
+
+def test_all_families_present_on_long_series():
+    ev = detect_reversal_events(make_ohlcv(500, seed=3), "T")
+    families = {
+        "st_flip_bullish", "st_flip_bearish", "kama_cross_up", "kama_cross_down",
+        "ichimoku_breakout_up", "ichimoku_breakout_down", "support_touch", "resistance_touch",
+        "bb_middle_test_from_above", "rsi_local_trough",
+    }
+    missing = families - set(ev["event_type"])
+    assert not missing, missing
+
+
+def test_supertrend_flip_event_matches_indicator():
+    df = make_ohlcv(400)
+    from bist_harness.indicators.registry import calculate_indicators
+
+    ind = calculate_indicators(df, include_sr=False)
+    ev = detect_reversal_events(df, "T", indicators=ind, families=("supertrend",))
+    flips = ind.index[ind["st_flip"] == 1]
+    assert ev.loc[ev.event_type == "st_flip_bullish", "date"].tolist() == list(flips)
+
+
+def test_reversal_strength_mfe_mae():
+    from bist_harness.events.reversal import calculate_reversal_strength
+
+    idx = pd.bdate_range("2025-01-06", periods=5)
+    df = pd.DataFrame({"open": 100.0, "high": [101, 106, 104, 103, 103.0],
+                       "low": [99, 97, 98, 100, 101.0], "close": [100, 102, 103, 101, 102.0],
+                       "volume": 1.0}, index=idx)
+    ev = pd.DataFrame({"bar": [0, 0, 3], "direction": ["bullish", "bearish", "bullish"]})
+    out = calculate_reversal_strength(df, ev, horizons=(2,))
+    assert out.loc[0, "mfe_2d"] == pytest.approx(0.06)
+    assert out.loc[0, "mae_2d"] == pytest.approx(-0.03)
+    assert out.loc[0, "strength_2d"] == pytest.approx(0.03)
+    assert out.loc[1, "mfe_2d"] == pytest.approx(0.03)  # bearish: favourable = drop
+    assert out.loc[1, "strength_2d"] == pytest.approx(-0.03)
+    assert np.isnan(out.loc[2, "strength_2d"])  # window beyond data

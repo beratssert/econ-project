@@ -73,6 +73,51 @@ def bollinger_event_flags(px: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def supertrend_event_flags(px: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame({
+        "st_flip_bullish": ind["st_flip"] == 1,
+        "st_flip_bearish": ind["st_flip"] == -1,
+    })
+
+
+def kama_event_flags(px: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
+    state, prev = ind["kama_state"], ind["kama_state"].shift(1)
+    changed = ind["kama_state_change"].fillna(False).astype(bool)
+    return pd.DataFrame({
+        "kama_cross_up": ind["kama_cross_up"].fillna(False).astype(bool),
+        "kama_cross_down": ind["kama_cross_down"].fillna(False).astype(bool),
+        "kama_slope_to_rising": changed & (state == "rising"),
+        "kama_slope_to_falling": changed & (state == "falling"),
+        "kama_flattening_after_fall": changed & (state == "flattening") & (prev == "falling"),
+    })
+
+
+def ichimoku_event_flags(px: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
+    pos, prev = ind["cloud_position"], ind["cloud_position"].shift(1)
+    known = pos.notna() & prev.notna()
+    top, bottom = ind["cloud_top"], ind["cloud_bottom"]
+    return pd.DataFrame({
+        "ichimoku_breakout_up": known & (pos == "above") & (prev != "above"),
+        "ichimoku_breakout_down": known & (pos == "below") & (prev != "below"),
+        "ichimoku_rejection_from_below": known & (prev == "below") & (pos == "below")
+        & (px["high"] >= bottom),
+        "ichimoku_rejection_from_above": known & (prev == "above") & (pos == "above")
+        & (px["low"] <= top),
+        "ichimoku_reentry": known & (pos == "inside") & (prev != "inside"),
+    })
+
+
+def sr_event_flags(px: pd.DataFrame, ind: pd.DataFrame, tol_atr: float = 0.25) -> pd.DataFrame:
+    tol = tol_atr * ind["atr"]
+    sup, res = ind["support"], ind["resistance"]
+    support_touch = (px["low"] <= sup + tol) & (px["close"] >= sup - tol)
+    resistance_touch = (px["high"] >= res - tol) & (px["close"] <= res + tol)
+    return pd.DataFrame({
+        "support_touch": _new(support_touch & sup.notna()),
+        "resistance_touch": _new(resistance_touch & res.notna()),
+    })
+
+
 EVENT_DIRECTION = {
     "bb_lower_touch": "bullish",
     "bb_upper_touch": "bearish",
@@ -80,12 +125,30 @@ EVENT_DIRECTION = {
     "bb_middle_test_from_below": "bearish",  # continuation of the downtrend if resistance holds
     "rsi_local_trough": "bullish",
     "rsi_local_peak": "bearish",
+    "st_flip_bullish": "bullish",
+    "st_flip_bearish": "bearish",
+    "kama_cross_up": "bullish",
+    "kama_cross_down": "bearish",
+    "kama_slope_to_rising": "bullish",
+    "kama_slope_to_falling": "bearish",
+    "kama_flattening_after_fall": "bullish",
+    "ichimoku_breakout_up": "bullish",
+    "ichimoku_breakout_down": "bearish",
+    "ichimoku_rejection_from_below": "bearish",
+    "ichimoku_rejection_from_above": "bullish",
+    "ichimoku_reentry": "neutral",
+    "support_touch": "bullish",
+    "resistance_touch": "bearish",
 }
 
 FamilyDetector = Callable[[pd.DataFrame, pd.DataFrame], pd.DataFrame]
 FAMILIES: dict[str, FamilyDetector] = {
     "bollinger": bollinger_event_flags,
     "rsi": lambda px, ind: rsi_extrema(ind["rsi"])[["rsi_local_trough", "rsi_local_peak"]],
+    "supertrend": supertrend_event_flags,
+    "kama": kama_event_flags,
+    "ichimoku": ichimoku_event_flags,
+    "sr": sr_event_flags,
 }
 
 
@@ -98,11 +161,14 @@ def detect_reversal_events(
 ) -> pd.DataFrame:
     """All events of the selected families with market state and forward returns."""
     px = adjusted_ohlc(df) if "adj_close" in df else df
-    ind = indicators if indicators is not None else calculate_indicators(df, include_sr=False)
+    families = families or tuple(FAMILIES)
+    ind = indicators if indicators is not None else calculate_indicators(
+        df, include_sr="sr" in families
+    )
     state = ind.copy()
     state["rsi_state"] = rsi_state(ind["rsi"])
     fwd = forward_returns(px["close"], horizons)
-    flags = pd.concat([FAMILIES[f](px, ind) for f in (families or tuple(FAMILIES))], axis=1)
+    flags = pd.concat([FAMILIES[f](px, ind) for f in families], axis=1)
     bar = pd.Series(np.arange(len(px)), index=px.index)
     records = []
     for event_type in flags.columns:
@@ -147,4 +213,38 @@ def drop_incomplete(events: pd.DataFrame, horizon: int) -> pd.DataFrame:
     col = f"fwd_ret_{horizon}d"
     out = events[events[col].notna()]
     out.attrs["right_edge_dropped"] = int(events[col].isna().sum())
+    return out
+
+
+def calculate_reversal_strength(
+    df: pd.DataFrame, events: pd.DataFrame, horizons: tuple[int, ...] = (1, 3, 5, 10)
+) -> pd.DataFrame:
+    """Direction-adjusted reversal strength plus max favourable/adverse excursion.
+
+    For bar t and horizon h (bars t+1..t+h): mfe = max(high)/close_t - 1 and
+    mae = min(low)/close_t - 1 for bullish events (mirrored for bearish ones);
+    strength = forward return x direction sign. NaN if the window is incomplete.
+    """
+    px = adjusted_ohlc(df) if "adj_close" in df else df
+    high, low, close = (px[c].to_numpy() for c in ("high", "low", "close"))
+    n = len(close)
+    out = events.copy()
+    sign = np.where(out["direction"] == "bearish", -1.0, 1.0)
+    for h in horizons:
+        mfe, mae, strength = [], [], []
+        for b, sg in zip(out["bar"].astype(int), sign, strict=True):
+            if b + h >= n:
+                mfe.append(np.nan)
+                mae.append(np.nan)
+                strength.append(np.nan)
+                continue
+            hi = high[b + 1 : b + h + 1].max() / close[b] - 1
+            lo = low[b + 1 : b + h + 1].min() / close[b] - 1
+            fav, adv = (hi, lo) if sg > 0 else (-lo, -hi)
+            mfe.append(fav)
+            mae.append(adv)
+            strength.append((close[b + h] / close[b] - 1) * sg)
+        out[f"mfe_{h}d"] = mfe
+        out[f"mae_{h}d"] = mae
+        out[f"strength_{h}d"] = strength
     return out
