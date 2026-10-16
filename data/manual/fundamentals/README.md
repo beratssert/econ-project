@@ -2,8 +2,9 @@
 
 Team: Hanifi Berat Sert — 20230808617 · Halit Dündar — 20230808620
 
-One CSV per ticker (e.g. `TUPRS.csv`), columns as in `TEMPLATE.csv`. Enter values in TRY
-(thousands are fine if consistent within a ticker) exactly as published in the report.
+One CSV per ticker (e.g. `TUPRS.csv`), columns as in `TEMPLATE.csv`.
+**Units: all monetary values in TRY millions; `shares_outstanding` in millions of shares.**
+Valuation ratios (P/E, P/B, EV/EBITDA) depend on these units being consistent.
 
 | Column | Meaning |
 |---|---|
