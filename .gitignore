@@ -12,3 +12,4 @@ data/cache/
 .DS_Store
 *.egg-info/
 data/kap_raw/
+HANDOFF.md
