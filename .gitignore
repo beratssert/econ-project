@@ -11,5 +11,5 @@ data/cache/
 .ipynb_checkpoints/
 .DS_Store
 *.egg-info/
-data/kap_raw/
+
 HANDOFF.md
