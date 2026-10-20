@@ -17,12 +17,17 @@ from bist_harness.settings import PROJECT_ROOT
 
 NB = PROJECT_ROOT / "notebooks"
 TEAM = "Hanifi Berat Sert — 20230808617 · Halit Dündar — 20230808620"
-SETUP = """import os, sys
-os.chdir('..') if os.path.basename(os.getcwd()) == 'notebooks' else None
+SETUP = """import os
+
 import pandas as pd
 from IPython.display import Image, Markdown, display
+
 from bist_harness.reporting.tables import read_md_table
-pd.set_option('display.width', 200); pd.set_option('display.max_columns', 30)"""
+
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+pd.set_option("display.width", 200)
+pd.set_option("display.max_columns", 30)"""
 
 
 def md(text):
@@ -43,10 +48,11 @@ NOTEBOOKS = {
         "Data layer and quality",
         "Frozen prices (freeze 2026-10-16), cleaning, quality reports, peer groups and the "
         "manual fundamentals audit.") + [
-        code("from bist_harness.pipeline import build_dataset\nds = build_dataset()\n"
+        code("from bist_harness.pipeline import build_dataset\n\nds = build_dataset()\n"
              "ds.quality_table().head(40)"),
-        code("pd.DataFrame([{'ticker': t, 'tier': g.tier, 'n_peers': len(g.peers), "
-             "'peers': ', '.join(g.peers[:6])} for t, g in ds.peer_groups.items()])"),
+        code("rows = [\n    {'ticker': t, 'tier': g.tier, 'n_peers': len(g.peers),\n"
+             "     'peers': ', '.join(g.peers[:6])}\n"
+             "    for t, g in ds.peer_groups.items()\n]\npd.DataFrame(rows)"),
         code("display(Markdown(open('reports/fundamentals_audit.md').read()))"),
     ],
     "02_scenario1_sector_catchup.ipynb": header(
@@ -57,7 +63,7 @@ NOTEBOOKS = {
              "'### Main'))"),
         code("Image('reports/figures/scenario1_catchup.png')"),
         code("from bist_harness.pipeline import build_dataset\n"
-             "from bist_harness.research.sector import rank_sector_laggards\n"
+             "from bist_harness.research.sector import rank_sector_laggards\n\n"
              "ds = build_dataset()\nlong = ds.sector_features(windows=(20,))\n"
              "rank_sector_laggards(long, '2026-06-15', 20).head(10)"),
     ],
@@ -97,14 +103,14 @@ NOTEBOOKS = {
     "07_macro_context.ipynb": header(
         "Macro and contextual evidence", "Publication-aware macro layer and KAP news.") + [
         code("from bist_harness.data.calendar import xist_calendar\n"
-             "from bist_harness.data.macro import load_macro_observations, get_macro_context\n"
-             "cal = xist_calendar(); obs = load_macro_observations(cal.index)\n"
+             "from bist_harness.data.macro import get_macro_context, load_macro_observations\n\n"
+             "cal = xist_calendar()\nobs = load_macro_observations(cal.index)\n"
              "get_macro_context('2026-10-16', obs, cal.index)"),
         code("Image('reports/figures/macro_policy_vs_cpi.png')"),
     ],
     "08_harness_and_experiments.ipynb": header(
         "Stateful harness, MCP tools and experiments A-E", "") + [
-        code("from bist_harness.harness.states import procedural_spec\nprocedural_spec()"),
+        code("from bist_harness.harness.states import procedural_spec\n\nprocedural_spec()"),
         code("pd.read_csv('reports/experiments/summary.csv')"),
         code("Image('reports/figures/experiments_error_rates.png')"),
         code("display(Markdown(open('reports/decision_log_replay_demo.md').read()[:6000]))"),
