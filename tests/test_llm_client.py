@@ -165,3 +165,19 @@ def test_missing_api_key_raises(monkeypatch):
 def test_live_gemini_smoke():
     client = GeminiClient()
     assert client.generate("Reply with OK", use_cache=False).text
+
+
+def test_real_client_is_created_with_request_timeout(monkeypatch):
+    from google import genai
+
+    from bist_harness.llm.client import REQUEST_TIMEOUT_MS
+
+    created = {}
+
+    class Dummy:
+        def __init__(self, api_key, http_options):
+            created["timeout"] = http_options.timeout
+
+    monkeypatch.setattr(genai, "Client", Dummy)
+    GeminiClient(config=LLMConfig(api_key="k"))
+    assert created["timeout"] == REQUEST_TIMEOUT_MS

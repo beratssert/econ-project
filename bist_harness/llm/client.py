@@ -20,6 +20,7 @@ from bist_harness.settings import DATA_DIR, LLMConfig, load_llm_config
 
 DEFAULT_CACHE_DIR = DATA_DIR / "cache" / "llm"
 DEFAULT_SEED = 481
+REQUEST_TIMEOUT_MS = 90_000
 
 
 @dataclass(frozen=True)
@@ -244,7 +245,11 @@ class GeminiClient(_CachingMixin):
 
             if not self.config.api_key:
                 raise RuntimeError("GEMINI_API_KEY is not set")
-            client = genai.Client(api_key=self.config.api_key)
+            from google.genai import types
+
+            # without a timeout a stalled TLS read blocks forever; timeouts go to the retry loop
+            client = genai.Client(api_key=self.config.api_key,
+                                  http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
         self._client = client
 
     def build_config(self, system: str | None, tools: Sequence[ToolSpec] | None):
