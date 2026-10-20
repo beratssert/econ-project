@@ -30,8 +30,9 @@ def read_md_table(path: Path, *headers: str) -> pd.DataFrame:
         block.append(ln)
     rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in block]
     df = pd.DataFrame(rows[2:], columns=rows[0])
+    missing = {"", "nan", "None", "NaN"}
     for col in df.columns:
-        conv = pd.to_numeric(df[col], errors="coerce")
-        if conv.notna().sum() == df[col].ne("").sum() and len(df):
+        conv = pd.to_numeric(df[col].where(~df[col].isin(missing)), errors="coerce")
+        if len(df) and conv.notna().sum() == (~df[col].isin(missing)).sum():
             df[col] = conv
     return df

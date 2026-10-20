@@ -44,3 +44,10 @@ def test_reads_committed_scenario_report():
     t = read_md_table("reports/scenario1_sector_catchup.md", "## Test", "### Main")
     assert {"hypothesis", "lookback", "horizon", "mean"} <= set(t.columns)
     assert len(t) == 9
+
+
+def test_nan_cells_are_missing_numbers(tmp_path):
+    path = tmp_path / "t.md"
+    path.write_text("## T\n\n| a | b |\n|--|--|\n| nan | x |\n| 2.5 | y |\n")
+    t = read_md_table(path, "## T")
+    assert t["a"].dtype.kind == "f" and t["a"].isna().iloc[0] and t["a"].iloc[1] == 2.5
