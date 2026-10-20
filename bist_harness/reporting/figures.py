@@ -13,6 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
@@ -89,6 +90,8 @@ def grouped_bars(df: pd.DataFrame, category: str, groups: list[str], title: str,
                             xytext=(0, 3 if v >= 0 else -10), textcoords="offset points",
                             ha="center", fontsize=7, color=INK_2)
     ax.axhline(0, color=INK_2, linewidth=0.8)
+    if "%" in fmt:
+        ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=1))
     ax.set_xticks(x, df[category].astype(str), rotation=0 if len(df) < 8 else 30,
                   ha="center" if len(df) < 8 else "right")
     if len(groups) > 1:
