@@ -46,9 +46,9 @@ series:
     release_rule: same_session
     stale_after_days: 10
   cpi_index:
-    description: TUIK consumer price index (EVDS; verify code after TUIK 2025=100 rebasing)
+    description: TUIK consumer price index, 2025=100 chained series (TP.FG.J0 was archived in 2026)
     source: evds
-    code: TP.FG.J0
+    code: TP.TUKFIY2025.GENEL
     frequency: monthly
     release_rule: monthly_day3
     stale_after_days: 70

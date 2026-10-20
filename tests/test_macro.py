@@ -180,3 +180,26 @@ def test_load_observations_respects_freeze(tmp_path):
 @pytest.mark.network
 def test_live_fred():
     assert fetch_fred("DFEDTARU").index.max() >= pd.Timestamp("2026-01-01")
+
+
+def test_cpi_uses_rebased_series():
+    from bist_harness.data.macro import load_macro_config
+
+    assert load_macro_config()["series"]["cpi_index"]["code"] == "TP.TUKFIY2025.GENEL"
+
+
+def test_fetch_evds_splits_long_ranges_into_chunks():
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        start = url.split("startDate=")[1][:10]
+        return SimpleNamespace(status_code=200, json=lambda: {"items": [
+            {"Tarih": start, "TP_DK_USD_A_YTL": "1.0"}]})
+
+    s = fetch_evds("TP.DK.USD.A.YTL", date(2020, 1, 1), date(2022, 6, 30), api_key="k",
+                   http_get=get)
+    assert len(calls) == 3
+    assert "startDate=01-01-2020&endDate=30-12-2020" in calls[0]
+    assert "endDate=30-06-2022" in calls[-1]
+    assert len(s) == 3 and s.index.is_monotonic_increasing

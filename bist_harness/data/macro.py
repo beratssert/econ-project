@@ -11,12 +11,13 @@ import io
 import json
 import os
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 import requests
 import yaml
+from dotenv import load_dotenv
 
 from bist_harness.settings import (
     CONFIG_DIR,
@@ -30,6 +31,7 @@ MACRO_CONFIG = CONFIG_DIR / "macro.yaml"
 CACHE_DIR = DATA_DIR / "cache" / "macro"
 EVDS_BASE_URL = os.getenv("EVDS_BASE_URL", "https://evds3.tcmb.gov.tr/igmevdsms-dis/")
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
+EVDS_CHUNK_DAYS = 365
 
 HttpGet = Callable[..., requests.Response]
 
@@ -59,22 +61,27 @@ def fetch_evds(
     api_key: str | None = None,
     http_get: HttpGet = requests.get,
     base_url: str = EVDS_BASE_URL,
+    chunk_days: int = EVDS_CHUNK_DAYS,
 ) -> pd.Series:
+    """Fetch one EVDS series. Requests are split into chunks because the EVDS3 endpoint
+    silently truncates long daily ranges to the most recent observations."""
     key = api_key or os.getenv("EVDS_API_KEY")
     if not key:
         raise MacroDataError("EVDS_API_KEY is not set")
-    url = (f"{base_url}series={code}&startDate={start:%d-%m-%Y}&endDate={end:%d-%m-%Y}"
-           "&type=json")
-    resp = http_get(url, headers={"key": key}, timeout=30)
-    if resp.status_code != 200:
-        raise MacroDataError(f"EVDS {code}: HTTP {resp.status_code}")
     column = code.replace(".", "_")
-    items = resp.json().get("items", [])
-    rows = {
-        _parse_evds_date(item["Tarih"]): float(item[column])
-        for item in items
-        if item.get(column) not in (None, "", "null")
-    }
+    rows: dict[pd.Timestamp, float] = {}
+    chunk_start = start
+    while chunk_start <= end:
+        chunk_end = min(end, chunk_start + timedelta(days=chunk_days - 1))
+        url = (f"{base_url}series={code}&startDate={chunk_start:%d-%m-%Y}"
+               f"&endDate={chunk_end:%d-%m-%Y}&type=json")
+        resp = http_get(url, headers={"key": key}, timeout=30)
+        if resp.status_code != 200:
+            raise MacroDataError(f"EVDS {code}: HTTP {resp.status_code}")
+        for item in resp.json().get("items", []):
+            if item.get(column) not in (None, "", "null"):
+                rows[_parse_evds_date(item["Tarih"])] = float(item[column])
+        chunk_start = chunk_end + timedelta(days=1)
     return pd.Series(rows, name=code, dtype=float).sort_index()
 
 
@@ -179,6 +186,7 @@ def load_macro_observations(
     **fetch_kwargs,
 ) -> dict[str, pd.DataFrame]:
     """Fetch every configured series and attach availability; frozen at `freeze`."""
+    load_dotenv(PROJECT_ROOT / ".env", override=False)
     config = config or load_macro_config()
     overrides = load_release_overrides()
     out: dict[str, pd.DataFrame] = {}
