@@ -151,3 +151,22 @@ def test_public_explain_regenerates_verified_text(service):
     assert "[E1]" in text and text.endswith("no guarantee of future return.")
     fallback = Orchestrator(service, None).explain(bundle)
     assert fallback.startswith("Analytical state")
+
+
+def test_tool_rejecting_llm_arguments_counts_as_invalid_call(service):
+    def respond(messages):
+        text = messages[-1].text or ""
+        if "Current harness state: RUN_PATTERN_AND_REVERSAL_ANALYSIS" in text:
+            return LLMResponse(text="", tool_calls=[
+                ToolCall("detect_reversal_events", {"ticker": "AKBNK",
+                                                    "event_type": "oversold_rsi",
+                                                    "as_of": AS_OF})],
+                model="fake", thinking_level="low", latency_s=0)
+        if "Current harness state" in text:
+            return "done"
+        return honest_llm().responses(messages)
+
+    res = Orchestrator(service, FakeLLM(respond), propose_tools=True, run_id="C").run(REQ)
+    bad = [c for c in res.tool_checks if not c.valid]
+    assert len(bad) == 1 and "rejected" in bad[0].reason
+    assert res.trace[-1] == "LOG_AND_CLOSE"

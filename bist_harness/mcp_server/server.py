@@ -8,11 +8,14 @@ The server only wraps ToolService; it holds no reasoning. Every tool accepts an 
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 
+from bist_harness.events.reversal import EVENT_DIRECTION
 from bist_harness.tools.service import ToolService
+
+EventType = Literal[tuple(EVENT_DIRECTION)]  # published as an enum in the tool schema
 
 INSTRUCTIONS = (
     "Deterministic BIST 100 research tools for an educational harness. Tools calculate; they "
@@ -40,7 +43,7 @@ def build_server(service: ToolService) -> MCPServer:
         return service.call("calculate_indicators", analysis_id, ticker=ticker, as_of=as_of)
 
     @server.tool(description="Historical statistics of one technical event type up to as_of.")
-    def detect_reversal_events(ticker: str, event_type: str, as_of: str, horizon: int = 5,
+    def detect_reversal_events(ticker: str, event_type: EventType, as_of: str, horizon: int = 5,
                                analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("detect_reversal_events", analysis_id, ticker=ticker,
                             event_type=event_type, as_of=as_of, horizon=horizon)

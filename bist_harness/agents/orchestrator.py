@@ -31,7 +31,7 @@ from bist_harness.llm.client import LLMClient, Message, ToolCall, ToolSpec
 from bist_harness.memory.decision_log import DecisionRecord, log_decision
 from bist_harness.memory.store import MemoryStore
 from bist_harness.quality.gate import GateStatus
-from bist_harness.tools.service import ToolService
+from bist_harness.tools.service import ToolError, ToolService
 
 DISCLAIMER = "Historical evidence only; no guarantee of future return."
 Reviewer = Callable[[DecisionRecord], tuple[str, str, str | None]]
@@ -148,10 +148,14 @@ class Orchestrator:
             for call in proposals:
                 check = validate_tool_call(call, state, req, schemas,
                                            self._allowed_tickers(req.ticker))
-                res.tool_checks.append(check)
                 if check.valid:
-                    outputs.append((call, self._execute(sm, aid, call, res)))
-                    executed.add((call.name, tuple(sorted(map(str, call.args.items())))))
+                    try:
+                        outputs.append((call, self._execute(sm, aid, call, res)))
+                        executed.add((call.name, tuple(sorted(map(str, call.args.items())))))
+                    except (ToolError, TypeError, ValueError) as exc:
+                        # the tool rejected the arguments: an invalid call, not a crash
+                        check = ToolCallCheck(call, False, f"tool rejected arguments: {exc}")
+                res.tool_checks.append(check)
         for call in default_plan(state, req, aid, variant):
             key = (call.name, tuple(sorted(map(str, call.args.items()))))
             if key not in executed:

@@ -120,6 +120,8 @@ def test_mcp_server_lists_and_calls_tools(service):
 
     tools, result = asyncio.run(run())
     names = {t.name for t in tools.tools}
+    reversal = next(t for t in tools.tools if t.name == "detect_reversal_events")
+    assert "bb_lower_touch" in str(reversal.input_schema["properties"]["event_type"])
     assert names == set(ToolService.TOOL_NAMES)
     assert result.structured_content["ticker"] == "AKBNK"
     assert not result.is_error
