@@ -20,7 +20,7 @@ from bist_harness.research.runner import (
 from bist_harness.settings import PROJECT_ROOT
 
 REPORTS = {"F1": "scenario1_sector_catchup.md", "F2": "scenario2_calendar_patterns.md",
-           "F3": "scenario3_technical_reversals.md"}
+           "F3": "scenario3_technical_reversals.md", "F4": "scenario4_fundamental_reaction.md"}
 
 
 def main() -> None:
@@ -31,7 +31,16 @@ def main() -> None:
     ap.add_argument("--robustness", default=None,
                     help="reason; append drift-adjusted post-hoc tables for F2/F3")
     args = ap.parse_args()
-    inputs = prepare_inputs(build_dataset())
+    ds = build_dataset()
+    inputs = prepare_inputs(ds)
+    if "F4" in args.families:
+        from bist_harness.data.fundamentals import load_fundamentals
+        from bist_harness.research.runner import prepare_fundamental_inputs
+        from bist_harness.tools.context import fundamentals_for
+        from bist_harness.universe import reporting_basis
+
+        metrics, changes = fundamentals_for(ds, load_fundamentals())
+        inputs = prepare_fundamental_inputs(inputs, ds, metrics, changes, reporting_basis())
     guard = TestWindowGuard()
     if args.robustness:
         for family in ("F2", "F3"):

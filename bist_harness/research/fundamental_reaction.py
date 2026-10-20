@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from bist_harness.research.stats import cluster_bootstrap
+from bist_harness.research.stats import cluster_bootstrap, permutation_pvalue
 from bist_harness.universe import TIER_NONE, PeerGroup
 
 HORIZONS = (1, 5, 20)
@@ -158,3 +158,95 @@ def valuation_change(reactions: pd.DataFrame, metrics: pd.DataFrame, horizon: in
     m["pe_after"] = m["pe"] * factor
     m["pb_after"] = m["pb"] * factor
     return m[["ticker", "fiscal_period", "pe", "pe_after", "pb", "pb_after"]]
+
+
+CHANGE_METRICS = ("revenue_growth_ytd", "net_income_growth_ytd", "ebitda_margin_change",
+                  "net_debt_to_ebitda_chg")
+CAR_COLS = tuple(f"car_{b}_{h}d" for b in ("xu100", "sector") for h in HORIZONS)
+
+
+def build_reaction_panel(
+    changes: pd.DataFrame,
+    closes: dict[str, pd.Series],
+    benchmark: pd.Series,
+    peer_groups: dict[str, PeerGroup],
+    indicators: dict[str, pd.DataFrame],
+    reporting_basis: dict[str, str],
+) -> pd.DataFrame:
+    """One row per disclosure: CARs, fundamental changes, technical state on day -1, basis."""
+    latest = (changes.sort_values("disclosure_ts")
+              .groupby(["ticker", "fiscal_period"]).tail(1).reset_index(drop=True))
+    events = latest[["ticker", "fiscal_period", "available_from", "is_bank"]]
+    panel = disclosure_event_returns(events, closes, benchmark, peer_groups)
+    if panel.empty:
+        return panel
+    keep = ["ticker", "fiscal_period", *[c for c in CHANGE_METRICS if c in latest]]
+    panel = panel.merge(latest[keep], on=["ticker", "fiscal_period"], how="left")
+    panel["reporting_basis"] = panel["ticker"].map(reporting_basis).fillna("tms29")
+    weak = []
+    for r in panel.itertuples():
+        ind = indicators.get(r.ticker)
+        if ind is None:
+            weak.append(np.nan)
+            continue
+        prior = ind.loc[ind.index < r.available_from]
+        if prior.empty:
+            weak.append(np.nan)
+            continue
+        row = prior.iloc[-1]
+        weak.append(bool(row.get("kama_distance", 0) < 0 and row.get("st_state") == "bearish"))
+    panel["technical_weak"] = weak
+    core = panel[(~panel["is_bank"]) & (panel["reporting_basis"] == "tms29")]
+    panel["composite_score"] = np.nan
+    if len(core) >= 3:
+        score = composite_fundamental_score(
+            core.fillna({c: core[c].median() for c in CHANGE_METRICS if c in core}),
+            ("revenue_growth_ytd", "net_income_growth_ytd", "ebitda_margin_change"),
+            ("net_debt_to_ebitda_chg",))
+        panel.loc[core.index, "composite_score"] = score
+    return panel
+
+
+def _two_group_rows(hid, df, mask_a, mask_b, labels, alternative, horizons, n_perm):
+    rows = []
+    for bench in ("xu100", "sector"):
+        for h in horizons:
+            col = f"car_{bench}_{h}d"
+            a = df.loc[mask_a, col].dropna()
+            b = df.loc[mask_b, col].dropna()
+            rows.append({
+                "hypothesis": hid, "benchmark": bench, "horizon": h,
+                "group_a": labels[0], "n_a": len(a), "mean_a": a.mean() if len(a) else np.nan,
+                "group_b": labels[1], "n_b": len(b), "mean_b": b.mean() if len(b) else np.nan,
+                "diff": (a.mean() - b.mean()) if len(a) and len(b) else np.nan,
+                "alternative": alternative,
+                "p_permutation": permutation_pvalue(a, b, n_perm, alternative=alternative)
+                if len(a) >= 3 and len(b) >= 3 else np.nan,
+                "small_sample": min(len(a), len(b)) < 15,
+            })
+    return rows
+
+
+def evaluate_fundamental_reaction(panel: pd.DataFrame, n_perm: int = 2000) -> pd.DataFrame:
+    """Pre-registered F4 hypotheses on TMS 29 non-bank disclosures (two-group comparisons)."""
+    core = panel[(~panel["is_bank"]) & (panel["reporting_basis"] == "tms29")].copy()
+    rows = []
+    if core["revenue_growth_ytd"].notna().sum() >= 6:
+        terc = pd.qcut(core["revenue_growth_ytd"].rank(method="first"), 3,
+                       labels=["low", "mid", "high"])
+        rows += _two_group_rows("H4.1", core, terc == "high", terc == "low",
+                                ("top tercile", "bottom tercile"), "greater", (1, 5, 20),
+                                n_perm)
+    m = core["ebitda_margin_change"]
+    rows += _two_group_rows("H4.2", core, m > 0, m <= 0, ("margin up", "margin down"),
+                            "greater", (1, 5, 20), n_perm)
+    nd = core["net_debt_to_ebitda_chg"]
+    rows += _two_group_rows("H4.3", core, nd < 0, nd >= 0, ("leverage down", "leverage up"),
+                            "greater", (5, 20), n_perm)
+    pos = core["composite_score"] > 0
+    weak = core["technical_weak"] == True  # noqa: E712 - object column with NaN
+    strong = core["technical_weak"] == False  # noqa: E712
+    rows += _two_group_rows("H4.4", core, pos & weak, pos & strong,
+                            ("positive & weak technical", "positive & strong technical"),
+                            "two-sided", (5, 20), n_perm)
+    return pd.DataFrame(rows)

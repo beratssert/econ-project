@@ -97,3 +97,81 @@ def test_valuation_change_moves_with_price():
                             "pb": [2.0]})
     out = valuation_change(react, metrics).iloc[0]
     assert out["pe_after"] == pytest.approx(11.0) and out["pb_after"] == pytest.approx(2.2)
+
+
+def synthetic_panel(n=60, seed=0):
+    rng = np.random.default_rng(seed)
+    weeks = [f"2025-W{w:02d}" for w in rng.integers(1, 30, n)]
+    rev = rng.normal(0.1, 0.2, n)
+    car = 0.05 * (rev - 0.1) + rng.normal(0, 0.01, n)  # higher growth -> higher CAR
+    df = pd.DataFrame({
+        "ticker": [f"T{i % 10}" for i in range(n)], "fiscal_period": "2025Q1",
+        "available_from": pd.Timestamp("2025-05-02"), "is_bank": False,
+        "reporting_basis": "tms29", "disclosure_week": weeks,
+        "revenue_growth_ytd": rev, "net_income_growth_ytd": rng.normal(0, 0.3, n),
+        "ebitda_margin_change": rng.normal(0, 0.02, n),
+        "net_debt_to_ebitda_chg": rng.normal(0, 0.5, n),
+        "composite_score": rng.normal(0, 1, n), "technical_weak": rng.random(n) < 0.5,
+    })
+    for bench in ("xu100", "sector"):
+        for h in (1, 5, 20):
+            df[f"car_{bench}_{h}d"] = car * (h / 20) + rng.normal(0, 0.001, n)
+    return df
+
+
+def test_evaluate_fundamental_reaction_detects_growth_effect():
+    from bist_harness.research.fundamental_reaction import evaluate_fundamental_reaction
+
+    table = evaluate_fundamental_reaction(synthetic_panel(), n_perm=300)
+    assert {"H4.1", "H4.2", "H4.3", "H4.4"} <= set(table["hypothesis"])
+    h41 = table[(table.hypothesis == "H4.1") & (table.horizon == 20)
+                & (table.benchmark == "xu100")].iloc[0]
+    assert h41["diff"] > 0 and h41["p_permutation"] < 0.05
+
+
+def test_evaluate_excludes_banks_and_nominal_reporters():
+    from bist_harness.research.fundamental_reaction import evaluate_fundamental_reaction
+
+    panel = synthetic_panel()
+    panel.loc[:29, "reporting_basis"] = "nominal_usd_functional"
+    table = evaluate_fundamental_reaction(panel, n_perm=100)
+    h42 = table[table.hypothesis == "H4.2"]
+    assert (h42["n_a"] + h42["n_b"]).max() == 30
+
+
+def test_build_reaction_panel_and_runner_f4(tmp_path):
+    import shutil
+    from datetime import date
+
+    from conftest import make_tool_context
+
+    from bist_harness.research.fundamental_reaction import build_reaction_panel
+    from bist_harness.research.preregistration import (
+        HYPOTHESES_FILE,
+        TestWindowGuard,
+        write_lock,
+    )
+    from bist_harness.research.runner import fundamental_tables, prepare_inputs, run_family
+
+    ctx = make_tool_context()
+    ds = ctx.dataset
+    panel = build_reaction_panel(ctx.fundamental_changes, ds.closes(), ds.benchmark["adj_close"],
+                                 ds.peer_groups, {t: ds.indicators(t) for t in ds.prices},
+                                 {"AKBNK": "nominal_bank_bddk"})
+    assert {"car_xu100_20d", "technical_weak", "reporting_basis"} <= set(panel.columns)
+    assert set(panel["ticker"]) == {"TUPRS", "AKBNK"}
+    inp = prepare_inputs(ds, tickers=["AKBNK", "THYAO"])
+    inp.fund_panel, inp.fund_metrics = panel, ctx.fundamentals
+    import dataclasses
+
+    without = dataclasses.replace(inp, fund_panel=None)
+    with pytest.raises(ValueError, match="manual fundamentals"):
+        fundamental_tables(without, ("2025-01-01", "2026-10-16"))
+    hyp = tmp_path / "h.yaml"
+    shutil.copy(HYPOTHESES_FILE, hyp)
+    write_lock(hyp, tmp_path / "h.lock")
+    guard = TestWindowGuard(hyp, tmp_path / "h.lock", tmp_path / "a.jsonl",
+                            test_window=(date(2025, 1, 1), date(2026, 10, 16)))
+    res = run_family(inp, "F4", guard, open_test=True)
+    assert set(res) == {"test"} and "main" in res["test"]
+    assert guard.accesses("F4")[0]["status"] == "locked"

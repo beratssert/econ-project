@@ -14,6 +14,16 @@ import pandas as pd
 
 from bist_harness.events.reversal import calculate_reversal_strength, detect_reversal_events
 from bist_harness.research.calendar_patterns import daily_returns, evaluate_calendar, oos_stability
+from bist_harness.research.fundamental_reaction import (
+    CAR_COLS,
+    CHANGE_METRICS,
+    build_reaction_panel,
+    clustered_ols,
+    evaluate_fundamental_reaction,
+    fundamental_vs_technical,
+    group_reaction_table,
+    valuation_change,
+)
 from bist_harness.research.preregistration import TestWindowGuard, load_hypotheses
 from bist_harness.research.reversal_study import (
     add_market_adjusted_strength,
@@ -49,6 +59,19 @@ class ResearchInputs:
     benchmark_close: pd.Series
     regimes: pd.DataFrame
     tickers: list[str] = field(default_factory=list)
+    fund_panel: pd.DataFrame | None = None
+    fund_metrics: pd.DataFrame | None = None
+
+
+def prepare_fundamental_inputs(inp: ResearchInputs, ds, metrics: pd.DataFrame,
+                               changes: pd.DataFrame, basis: dict[str, str]) -> ResearchInputs:
+    """Attach the Scenario 4 disclosure panel (needs the manual fundamentals)."""
+    tickers = sorted(set(changes["ticker"]) & set(ds.prices))
+    inp.fund_panel = build_reaction_panel(
+        changes, ds.closes(), ds.benchmark["adj_close"], ds.peer_groups,
+        {t: ds.indicators(t) for t in tickers}, basis)
+    inp.fund_metrics = metrics
+    return inp
 
 
 def prepare_inputs(ds, tickers: list[str] | None = None) -> ResearchInputs:
@@ -97,6 +120,8 @@ def family_tables(inp: ResearchInputs, family: str, period: tuple, n_boot: int =
                                        exclude_post_holiday=True)
         return {"main": main, "excluding_half_days_and_post_holiday":
                 no_holiday[["hypothesis", "n", "mean", "p_cluster_bootstrap"]]}
+    if family == "F4":
+        return fundamental_tables(inp, period, alpha)
     if family == "F3":
         main = _fdr(evaluate_reversal(inp.events, period=period, n_boot=n_boot), alpha)
         bands = band_summary(inp.events, horizons=(1, 3, 5, 10), period=period)
@@ -109,11 +134,53 @@ def family_tables(inp: ResearchInputs, family: str, period: tuple, n_boot: int =
     raise ValueError(family)
 
 
+def fundamental_tables(inp: ResearchInputs, period: tuple, alpha: float = 0.10,
+                       n_perm: int = 2000) -> dict[str, pd.DataFrame]:
+    if inp.fund_panel is None or inp.fund_panel.empty:
+        raise ValueError("Scenario 4 needs prepare_fundamental_inputs (manual fundamentals)")
+    lo, hi = pd.Timestamp(period[0]), pd.Timestamp(period[1])
+    panel = inp.fund_panel[(inp.fund_panel["available_from"] >= lo)
+                           & (inp.fund_panel["available_from"] <= hi)].copy()
+    main = evaluate_fundamental_reaction(panel, n_perm)
+    main = apply_family_fdr(main, p_col="p_permutation", alpha=alpha) if len(main) else main
+    core = panel[(~panel["is_bank"]) & (panel["reporting_basis"] == "tms29")].copy()
+    core["revenue_tercile"] = pd.qcut(core["revenue_growth_ytd"].rank(method="first"), 3,
+                                      labels=["low", "mid", "high"])
+    slopes = []
+    for metric in CHANGE_METRICS:
+        for col in ("car_xu100_20d", "car_sector_20d"):
+            res = clustered_ols(core[col], core[metric], core["disclosure_week"])
+            slopes.append({"metric": metric, "outcome": col, **res})
+    panel["group"] = panel["reporting_basis"].where(~panel["is_bank"], "bank")
+    by_basis = panel.groupby("group")[list(CAR_COLS)].mean().reset_index()
+    by_basis.insert(1, "n", panel.groupby("group").size().values)
+    events = panel[["ticker", "fiscal_period", "available_from", "reporting_basis",
+                    "revenue_growth_ytd", "ebitda_margin_change", "net_debt_to_ebitda_chg",
+                    "technical_weak", "car_xu100_1d", "car_xu100_5d", "car_xu100_20d",
+                    "car_sector_20d"]].sort_values(["ticker", "available_from"])
+    tables = {
+        "main": main,
+        "car_by_revenue_tercile": group_reaction_table(
+            core, "revenue_tercile", ("car_xu100_1d", "car_xu100_5d", "car_xu100_20d",
+                                      "car_sector_20d")),
+        "clustered_ols_slopes": pd.DataFrame(slopes),
+        "fundamental_vs_technical": fundamental_vs_technical(core, "composite_score",
+                                                             "technical_weak"),
+        "car_by_reporting_basis": by_basis,
+        "disclosure_events": events,
+    }
+    if inp.fund_metrics is not None:
+        tables["valuation_at_disclosure_vs_20d_later"] = valuation_change(
+            core, inp.fund_metrics).dropna(subset=["pe"])
+    return tables
+
+
 def run_family(inp: ResearchInputs, family: str, guard: TestWindowGuard | None,
                open_test: bool, n_boot: int = 1000) -> dict[str, dict[str, pd.DataFrame]]:
     alpha = load_hypotheses().attrs["fdr_alpha"]
-    results = {name: family_tables(inp, family, period, n_boot, alpha)
-               for name, period in PERIODS.items()}
+    results = {} if family == "F4" else {  # F4 data exist only in the test window
+        name: family_tables(inp, family, period, n_boot, alpha)
+        for name, period in PERIODS.items()}
     if open_test and guard is not None:
         record = guard.open(family, f"{family} held-out evaluation")
         results["test"] = family_tables(inp, family, TEST, n_boot, alpha)
@@ -199,6 +266,14 @@ METHOD_NOTES = {
            "full five-day weeks are used for weekday sequences. Tradable patterns are also "
            "shown after a 0.5% round-trip cost. Sensitivity: half days and post-holiday "
            "sessions removed."),
+    "F4": ("Disclosure events of the 14 priority tickers (2024Q4-2026Q2, TMS 29 period). Day "
+           "0 = first session whose close follows the KAP disclosure; CAR[0,+h] = return from "
+           "the close of day -1 to day +h minus XU100 or the leave-one-out sector basket. Main "
+           "tests use non-bank TMS 29 reporters only; nominal reporters (USD/EUR functional "
+           "currency) and the bank are shown separately. Two-group permutation tests, "
+           "Benjamini-Hochberg FDR within the family, OLS with standard errors clustered by "
+           "disclosure week. All fundamentals lie in the 2025+ test window, so there is no "
+           "separate holdout: results are exploratory and descriptive."),
     "F3": ("Events from detect_reversal_events; strength = forward return x direction "
            "(bearish events succeed when price falls). Events thinned to non-overlapping "
            "windows per ticker and type; day-clustered inference; H3.2/H3.3 compare combined "
@@ -207,7 +282,8 @@ METHOD_NOTES = {
            "its trailing median."),
 }
 
-TITLES = {"F1": "Scenario 1 — Sector Laggard / Catch-Up",
+TITLES = {"F4": "Scenario 4 — Quarterly Fundamentals and Post-Disclosure Price Reaction",
+          "F1": "Scenario 1 — Sector Laggard / Catch-Up",
           "F2": "Scenario 2 — Weekday and Multi-Day Patterns",
           "F3": "Scenario 3 — Technical Reversal Patterns"}
 
@@ -218,7 +294,9 @@ def write_family_report(family: str, results: dict, path: Path, notes: str = "")
              "", "## Method", "", METHOD_NOTES[family], "", notes, ""]
     for period in ("train", "validation", "test"):
         if period not in results:
-            lines += [f"## {period.title()}", "", "_Held-out test window not opened yet._", ""]
+            note = ("_Not applicable: fundamentals exist only for the TMS 29 period._"
+                    if family == "F4" else "_Held-out test window not opened yet._")
+            lines += [f"## {period.title()}", "", note, ""]
             continue
         lines += [f"## {period.title()}", ""]
         for name, df in results[period].items():
@@ -226,7 +304,8 @@ def write_family_report(family: str, results: dict, path: Path, notes: str = "")
                 lines += ["Test window access record:", "", _table(df), ""]
                 continue
             lines += [f"### {name.replace('_', ' ').title()}", "",
-                      _table(df, MAIN_COLS if name == "main" else None), ""]
+                      _table(df, MAIN_COLS if name == "main" and family != "F4" else None),
+                      ""]
     if "test" in results and "train" in results and family == "F2":
         lines += ["## Out-of-sample stability (train → test)", "",
                   _table(oos_stability(results["train"]["main"], results["test"]["main"])), ""]
