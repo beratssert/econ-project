@@ -57,20 +57,9 @@ ANALYSIS_UNSAFE.
 
 ## 3. Architecture
 
-```
-            Financial Orchestrator Agent  (LLM explains; rules decide the state)
-   ┌──────────────────┬───────────────────────┬─────────────────────┐
- Market / Sector   Fundamental / Macro     News / Speech        Strategy / Backtest
-   agent              agent                 agent                agent
-   └──────────────────┴───────────┬───────────┴─────────────────────┘
-                    Evidence builder  +  Risk & data-quality gate
-                                   │
-                  Human review  →  decision log (SQLite)  →  replay
- ──────────────────────────────────────────────────────────────────────
- Deterministic MCP tools (15): stock/index history, indicators, reversal events,
- support/resistance, sector rank, weekday test, fundamental metrics and change, macro context,
- news events, speech features, backtest, data-quality check, evidence bundle
-```
+![Figure 1: system architecture — agents, evidence and gate, human review, and the MCP tool layer](figures/architecture.svg)
+
+*Figure 1. System architecture: agents propose tool calls and write explanations; deterministic tools calculate; the evidence builder and gate decide what passes; a human reviews and every decision is logged and replayable.*
 
 - **Tools vs workers vs agents.** Data loading, cleaning and indicator calculation are
   deterministic workers (`pipeline.py`, `data/`, `indicators/`). The 15 MCP tools
@@ -167,6 +156,10 @@ lists the worst ones). The 2024 failure shows that the effect is regime dependen
 structural from temporary laggards uses fundamentals: a laggard with deteriorating fundamentals
 is mapped to REJECT_SIGNAL by the evidence rules.
 
+![Figure 2: mean forward return vs peers after laggard signals (20-day lookback) by period](figures/scenario1_catchup.png)
+
+*Figure 2. Mean forward return vs peers after laggard signals (20-day lookback) by period.*
+
 ### 6.2 Weekday and multi-day patterns (`reports/scenario2_calendar_patterns.md`)
 
 The Monday effect was positive in train (+0.34 pp relative to other days, significant),
@@ -186,10 +179,14 @@ All eight event families of section 8 are detected with the market state at the 
 forward returns at 1, 3, 5 and 10 sessions. On raw direction-adjusted returns several
 hypotheses look significant (lower-band touch at 10 sessions, RSI local trough, KAMA cross-up).
 **After measuring strength against XU100 over the same window, no reversal hypothesis is
-significant in any period** (figure `reports/figures/scenario3_raw_vs_adjusted.png`). Upper-band
+significant in any period** (Figure 3). Upper-band
 touches tend to continue rather than reverse. The combined condition of the ASELS example
 (lower band + RSI trough + high volume + flattening KAMA) occurred only 8–25 times per period —
 too few for any conclusion, which the gate reports as FEW_HISTORICAL_EVENTS.
+
+![Figure 3: reversal strength in the test window, raw vs XU100-adjusted](figures/scenario3_raw_vs_adjusted.png)
+
+*Figure 3. Reversal strength in the test window, raw vs XU100-adjusted.*
 
 ### 6.4 Quarterly fundamentals and price reaction (`reports/scenario4_fundamental_reaction.md`)
 
@@ -207,6 +204,10 @@ are clustered by disclosure week (31 weeks).
 The direction matches intuition for growth and margins, but with about seven disclosure seasons
 and no separate holdout the evidence is descriptive. Fundamental strength is not a guaranteed
 price increase.
+
+![Figure 4: 20-session post-disclosure CAR by revenue-growth tercile](figures/scenario4_car_by_tercile.png)
+
+*Figure 4. 20-session post-disclosure CAR by revenue-growth tercile.*
 
 ## 7. Strategies and backtests (`reports/backtest_results.md`)
 
@@ -230,11 +231,15 @@ returns about ×20 before costs, ×4.8 at 0.5% round trip and ×1.1 at twice the
 B's good train result disappears in 2024 and 2025–26. In nominal TRY, a strategy that sits in
 cash at 0% most of the time cannot keep up with an index that rises with inflation.
 
+![Figure 5: equity of variants A-D on the common window vs XU100](figures/backtest_equity_common.png)
+
+*Figure 5. Equity of variants A-D on the common window vs XU100.*
+
 ## 8. Macro and contextual evidence (`reports/macro_context_integration.md`)
 
 The macro layer is point-in-time: FX is usable the same day, the policy rate from its effective
 date, the Fed target range from its effective date and CPI for month M from the 3rd of month
-M+1 (`reports/figures/macro_policy_vs_cpi.png`). Inflation peaked above 80% in late 2022 while
+M+1 (Figure 6). Inflation peaked above 80% in late 2022 while
 the policy rate was below 10% (deeply negative real rates); after mid-2023 the policy rate rose
 to 50% and real rates turned positive. The macro hard-risk flag (USD/TRY 20-session change above
 5%) fired in 2020–2023 (for example late 2021 and mid-2023) but never after 2024, so it did not
@@ -251,6 +256,10 @@ are coupon notices of bank debt issues, not monetary-policy news. The speech pip
 claim, stance and uncertainty extraction with numeric claim verification) works on a synthetic
 fixture; without an instructor-approved video list no expert commentary entered any evidence.
 
+![Figure 6: policy rate and CPI inflation known at each month end](figures/macro_policy_vs_cpi.png)
+
+*Figure 6. Policy rate and CPI inflation known at each month end.*
+
 ## 9. Harness experiments A–E (`reports/experiments/summary.md`)
 
 Ten fixed questions (ten stocks, dates in the test window), five architectures, two repeats each,
@@ -264,7 +273,7 @@ the same LLM (`gemini-3.8-flash`, thinking `low`) with the response cache switch
 | D + evidence & gate | 0.7% | 0% | 0.4% | 0.62 | 60% | 100% | 13 / 6.5k |
 | E + memory & human review | 0.7% | 0% | 0.4% | 0.62 | 60% | 100% | 13 / 6.5k |
 
-(`reports/figures/experiments_error_rates.png`.) Tools remove most invented numbers; the
+(Figure 7.) Tools remove most invented numbers; the
 stateful harness alone does not stop unsupported conclusions, because the LLM still chooses the
 state; committed evidence, rule-based states and the verifier (D) remove them. E adds memory and
 human review: the policy reviewer modified 12 of 20 conclusions (usually to INVESTIGATE because
@@ -273,6 +282,10 @@ perfectly reproducible and still never matched the evidence — consistency is n
 Where D/E disagree with the deterministic reference they answer INVESTIGATE, i.e. they fail
 cautiously. The price is cost: about 13 LLM calls and 41 seconds per analysis instead of one call
 and 4 seconds.
+
+![Figure 7: error rates of harness versions A-E](figures/experiments_error_rates.png)
+
+*Figure 7. Error rates of harness versions A-E.*
 
 ## 10. Decision log and replay (`reports/decision_log_replay_demo.md`)
 

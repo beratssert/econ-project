@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 640" width="1220" height="640" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <title>System architecture of the BIST 100 agentic harness</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#7a8394"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6fb5"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b4561a"/>
+    </marker>
+  </defs>
+  <rect width="1220" height="640" fill="#ffffff"/>
+
+  <!-- connectors -->
+  <g fill="none" stroke="#7a8394" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M610 80 V100 H160 V126"/>
+    <path d="M610 80 V100 H460 V126"/>
+    <path d="M610 80 V100 H760 V126"/>
+    <path d="M610 80 V100 H1060 V126"/>
+    <path d="M160 190 V216 H360 V246"/>
+    <path d="M460 190 V216 H360 V246"/>
+    <path d="M760 190 V216 H360 V246"/>
+    <path d="M1060 190 V216 H860 V246"/>
+    <path d="M860 306 V334 H290 V362"/>
+  </g>
+  <path d="M580 276 H636" fill="none" stroke="#2f6fb5" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <g fill="none" stroke="#b4561a" stroke-width="2" marker-end="url(#arrow-orange)">
+    <path d="M430 387 H466"/>
+    <path d="M750 387 H786"/>
+  </g>
+
+  <!-- orchestrator -->
+  <rect x="360" y="16" width="500" height="64" rx="12" fill="#13213b"/>
+  <text x="610" y="45" text-anchor="middle" font-size="22" font-weight="700" fill="#f5f2ec">Financial Orchestrator Agent</text>
+  <text x="610" y="68" text-anchor="middle" font-size="15" fill="#c9d3e3">LLM explains · rules decide the analytical state</text>
+
+  <!-- specialist agents -->
+  <g font-size="18" font-weight="700" fill="#13213b" text-anchor="middle">
+    <rect x="20" y="128" width="280" height="62" rx="10" fill="#fdfcf9" stroke="#e8742a" stroke-width="2"/>
+    <text x="160" y="155">Market / Sector</text>
+    <rect x="320" y="128" width="280" height="62" rx="10" fill="#fdfcf9" stroke="#e8742a" stroke-width="2"/>
+    <text x="460" y="155">Fundamental / Macro</text>
+    <rect x="620" y="128" width="280" height="62" rx="10" fill="#fdfcf9" stroke="#e8742a" stroke-width="2"/>
+    <text x="760" y="155">News / Speech</text>
+    <rect x="920" y="128" width="280" height="62" rx="10" fill="#fdfcf9" stroke="#e8742a" stroke-width="2"/>
+    <text x="1060" y="155">Strategy / Backtest</text>
+  </g>
+  <g font-size="14" fill="#5a6475" text-anchor="middle">
+    <text x="160" y="177">agent</text>
+    <text x="460" y="177">agent</text>
+    <text x="760" y="177">agent</text>
+    <text x="1060" y="177">agent</text>
+  </g>
+
+  <!-- evidence and gate -->
+  <rect x="140" y="248" width="440" height="58" rx="10" fill="#e3ecf7" stroke="#2f6fb5" stroke-width="2"/>
+  <text x="360" y="273" text-anchor="middle" font-size="18" font-weight="700" fill="#13213b">Evidence builder</text>
+  <text x="360" y="295" text-anchor="middle" font-size="14" fill="#3d4757">observed context → committed evidence E1…En</text>
+  <rect x="640" y="248" width="440" height="58" rx="10" fill="#e3ecf7" stroke="#2f6fb5" stroke-width="2"/>
+  <text x="860" y="273" text-anchor="middle" font-size="18" font-weight="700" fill="#13213b">Risk &amp; data-quality gate</text>
+  <text x="860" y="295" text-anchor="middle" font-size="14" fill="#3d4757">PASS … HARD_BLOCK → ABORTED (no explanation)</text>
+
+  <!-- review, log, replay -->
+  <g font-size="18" font-weight="700" fill="#13213b" text-anchor="middle">
+    <rect x="150" y="364" width="280" height="46" rx="23" fill="#fbe3d2"/>
+    <text x="290" y="393">Human review</text>
+    <rect x="470" y="364" width="280" height="46" rx="23" fill="#fbe3d2"/>
+    <text x="610" y="393">Decision log (SQLite)</text>
+    <rect x="790" y="364" width="280" height="46" rx="23" fill="#fbe3d2"/>
+    <text x="930" y="393">Replay</text>
+  </g>
+
+  <!-- tool layer -->
+  <text x="20" y="460" font-size="14" fill="#5a6475">Agents only propose tool calls; every number comes from this layer.</text>
+  <rect x="20" y="472" width="1180" height="150" rx="12" fill="#13213b"/>
+  <text x="610" y="506" text-anchor="middle" font-size="20" font-weight="700" fill="#f09a5b">15 deterministic MCP tools over frozen, point-in-time data</text>
+  <g font-size="15" fill="#f5f2ec" text-anchor="middle">
+    <text x="610" y="540">stock history · index history · indicators · support/resistance · reversal events</text>
+    <text x="610" y="566">sector relative strength · weekday test · fundamental metrics · fundamental change</text>
+    <text x="610" y="592">macro context · news events · speech features · backtest · data-quality check · evidence bundle</text>
+  </g>
+</svg>
