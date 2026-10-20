@@ -158,6 +158,15 @@ class Orchestrator:
                 outputs.append((call, self._execute(sm, aid, call, res)))
         return outputs
 
+    def explain(self, bundle: EvidenceBundle, gate_status: str = "PASS", repeat_idx: int = 0
+                ) -> str:
+        """Verified explanation of an existing bundle (used by replay in regenerate mode)."""
+        req = AnalysisRequest(ticker=bundle.ticker, as_of=bundle.as_of)
+        res = AnalysisResult(bundle.analysis_id, DecisionRecord(ticker=bundle.ticker,
+                                                                as_of=bundle.as_of), [], [])
+        text, _ = self._explain(bundle, gate_status, req, res, repeat_idx)
+        return text
+
     def _explain(self, bundle: EvidenceBundle, gate: str, req: AnalysisRequest,
                  res: AnalysisResult, repeat_idx: int) -> tuple[str, bool]:
         if self.llm is None:

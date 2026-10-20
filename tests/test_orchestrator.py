@@ -142,3 +142,12 @@ def test_fallback_explanation_cites_everything(service):
     for e in res.record.evidence_bundle.committed:
         assert f"[{e.id}]" in text
     assert fallback_explanation(res.record.evidence_bundle) == text
+
+
+def test_public_explain_regenerates_verified_text(service):
+    first = Orchestrator(service, honest_llm(), run_id="E").run(REQ)
+    bundle = first.record.evidence_bundle
+    text = Orchestrator(service, honest_llm(), run_id="R").explain(bundle, repeat_idx=1)
+    assert "[E1]" in text and text.endswith("no guarantee of future return.")
+    fallback = Orchestrator(service, None).explain(bundle)
+    assert fallback.startswith("Analytical state")
