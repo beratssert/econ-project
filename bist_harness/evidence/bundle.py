@@ -247,11 +247,16 @@ def build_evidence_bundle(
     warnings: list[str] | None = None,
 ) -> EvidenceBundle:
     committed: list[EvidenceItem] = []
+    seen: set[tuple] = set()
     for c in calls:
         selector = SELECTORS.get(c.tool)
         if selector is None:
             continue
         for item in selector(c):
+            key = (item["statement"], tuple(sorted(item["values"].items())))
+            if key in seen:  # the same fact from a repeated tool call is committed once
+                continue
+            seen.add(key)
             committed.append(EvidenceItem(id=f"E{len(committed) + 1}", layer=TOOL_LAYER[c.tool],
                                           source_call_id=c.call_id, source_tool=c.tool, **item))
     state, reasons = propose_state(committed, gate_status)

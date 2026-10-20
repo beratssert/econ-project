@@ -106,3 +106,11 @@ def test_evidence_item_model_validation():
     with pytest.raises(ValueError):
         EvidenceItem(id="E1", statement="x", layer="astrology", source_call_id="c",
                      source_tool="t")
+
+
+def test_repeated_tool_call_commits_evidence_once():
+    calls = catch_up_calls()
+    calls.append(call("c7", "rank_sector_relative_strength", calls[0].output))
+    b = build_evidence_bundle("a1", "AKBNK", "2026-10-16", calls)
+    statements = [e.statement for e in b.committed]
+    assert len(statements) == len(set(statements))
