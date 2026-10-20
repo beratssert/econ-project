@@ -83,14 +83,14 @@ Every structured and unstructured feature used by the harness. Generated from th
 
 ## Macro series
 
-| series      | source   | code                                   | frequency   | release_rule   | description                                                                  |
-|:------------|:---------|:---------------------------------------|:------------|:---------------|:-----------------------------------------------------------------------------|
-| usd_try     | evds     | TP.DK.USD.A.YTL                        | daily       | same_session   | USD/TRY indicative buying rate (TCMB, published ~15:30)                      |
-| eur_try     | evds     | TP.DK.EUR.A.YTL                        | daily       | same_session   | EUR/TRY indicative buying rate (TCMB, published ~15:30)                      |
-| policy_rate | csv      | data/manual/macro/tcmb_policy_rate.csv | event       | same_session   | TCMB one-week repo rate, effective dates (decision announced the day before) |
-| fed_upper   | fred     | DFEDTARU                               | daily       | same_session   | Federal funds target range upper limit (FRED DFEDTARU)                       |
-| fed_lower   | fred     | DFEDTARL                               | daily       | same_session   | Federal funds target range lower limit (FRED DFEDTARL)                       |
-| cpi_index   | evds     | TP.FG.J0                               | monthly     | monthly_day3   | TUIK consumer price index (EVDS; verify code after TUIK 2025=100 rebasing)   |
+| series      | source   | code                                   | frequency   | release_rule   | description                                                                        |
+|:------------|:---------|:---------------------------------------|:------------|:---------------|:-----------------------------------------------------------------------------------|
+| usd_try     | evds     | TP.DK.USD.A.YTL                        | daily       | same_session   | USD/TRY indicative buying rate (TCMB, published ~15:30)                            |
+| eur_try     | evds     | TP.DK.EUR.A.YTL                        | daily       | same_session   | EUR/TRY indicative buying rate (TCMB, published ~15:30)                            |
+| policy_rate | csv      | data/manual/macro/tcmb_policy_rate.csv | event       | same_session   | TCMB one-week repo rate, effective dates (decision announced the day before)       |
+| fed_upper   | fred     | DFEDTARU                               | daily       | same_session   | Federal funds target range upper limit (FRED DFEDTARU)                             |
+| fed_lower   | fred     | DFEDTARL                               | daily       | same_session   | Federal funds target range lower limit (FRED DFEDTARL)                             |
+| cpi_index   | evds     | TP.TUKFIY2025.GENEL                    | monthly     | monthly_day3   | TUIK consumer price index, 2025=100 chained series (TP.FG.J0 was archived in 2026) |
 
 ## Technical event records
 
