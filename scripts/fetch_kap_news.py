@@ -20,7 +20,7 @@ def main() -> None:
     args = ap.parse_args()
     tickers = load_universe(include_peer_pool=False)["ticker"].tolist()
     df = fetch_kap_disclosures(date.fromisoformat(args.start), date.fromisoformat(args.end),
-                               tickers, log=print)
+                               tickers, sleep_s=3.0, log=print)
     out = DATA_DIR / "manual" / "news" / "kap_disclosures.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     df.drop(columns=["kap_subject"]).to_csv(out, index=False)
