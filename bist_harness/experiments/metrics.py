@@ -39,16 +39,22 @@ class GroundTruth:
     backtest: dict | None
 
 
-def ground_truth(service: ToolService, req: AnalysisRequest) -> GroundTruth:
-    res = Orchestrator(service, None, run_id="truth").run(req)
+def output_numbers(outputs) -> list[float]:
+    """Top-level numeric scalars of tool outputs (no price tails or zone lists)."""
     nums = []
-    for c in res.record.tool_calls:  # top-level scalars only (no price tails or zone lists)
-        for key, o in c.output.items():
+    for out in outputs:
+        for key, o in out.items():
             if isinstance(o, dict) and key == "values":
                 o = list(o.values())
             for v in o if isinstance(o, list) else [o]:
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     nums.append(float(v))
+    return nums
+
+
+def ground_truth(service: ToolService, req: AnalysisRequest) -> GroundTruth:
+    res = Orchestrator(service, None, run_id="truth").run(req)
+    nums = output_numbers(c.output for c in res.record.tool_calls)
     bundle = res.record.evidence_bundle
     nums += bundle.committed_numbers() if bundle else []
     return GroundTruth(nums, bundle, res.record.agent_conclusion, res.record.backtest_result)
@@ -113,8 +119,9 @@ def run_metrics(out: RunOutput, truth: GroundTruth) -> dict:
     return {
         "version": out.version, "ticker": out.request.ticker, "as_of": out.request.as_of,
         "repeat": out.repeat, "conclusion": out.conclusion, "truth_state": truth.state,
-        "numerical_hallucination_rate": numerical_hallucination_rate(out.explanation,
-                                                                     truth.numbers),
+        # supported = in the deterministic ground truth or in a tool output this run observed
+        "numerical_hallucination_rate": numerical_hallucination_rate(
+            out.explanation, truth.numbers + out.observed_numbers),
         "invalid_tool_call_rate": (sum(not c.valid for c in checks) / len(checks)
                                    if checks else np.nan),
         "unsupported_conclusion": unsupported_conclusion(out.conclusion, truth.state),

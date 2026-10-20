@@ -128,3 +128,11 @@ def test_reproducibility_and_summary(truth):
     table = summarize(pd.DataFrame(rows))
     assert table.loc[0, "reproducibility"] == pytest.approx(2 / 3)
     assert table.loc[0, "runs"] == 3
+
+
+def test_numbers_from_observed_tool_outputs_are_supported(truth):
+    out = RunOutput("D", REQ, 0, "HOLD", "Variant A returned 77.77% [E1].",
+                    observed_numbers=[77.77])
+    assert run_metrics(out, truth)["numerical_hallucination_rate"] == 0.0
+    blind = RunOutput("A", REQ, 0, "HOLD", "Variant A returned 77.77% [E1].")
+    assert run_metrics(blind, truth)["numerical_hallucination_rate"] == 1.0

@@ -49,6 +49,13 @@ class RunOutput:
     backtest_output: dict | None = None
     replay_match: bool | None = None
     human_decision: str | None = None
+    observed_numbers: list[float] = field(default_factory=list)
+
+
+def _observed(outputs) -> list[float]:
+    from bist_harness.experiments.metrics import output_numbers
+
+    return output_numbers(outputs)
 
 
 def data_as_text(service: ToolService, req: AnalysisRequest) -> str:
@@ -152,6 +159,7 @@ class ToolsLLMVersion:
                     result = {"error": check.reason}
                 messages.append(Message(role="tool", tool_name=call.name, tool_result=result))
         out.n_tool_calls = len(self.service.calls.get(aid, []))
+        out.observed_numbers = _observed(c.output for c in self.service.calls.get(aid, []))
         bt = [c.output for c in self.service.calls.get(aid, []) if c.tool == "run_backtest"]
         out.backtest_output = bt[-1] if bt else None
         out.latency_s = time.perf_counter() - t0
@@ -187,6 +195,7 @@ class OrchestratedVersion:
             cited_ids={i for i in (bundle.committed_ids() if bundle else set())
                        if f"[{i}]" in (rec.explanation or "")},
             backtest_output=rec.backtest_result, human_decision=rec.human_decision,
+            observed_numbers=_observed(c.output for c in rec.tool_calls),
         )
         if self.store is not None and not res.aborted:
             rep = replay_analysis(self.store, res.analysis_id, self.service.registry())

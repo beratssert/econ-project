@@ -142,8 +142,10 @@ class Orchestrator:
         owner = self.agents.get(STATE_OWNER.get(state, "orchestrator"))
         if self.propose_tools and owner is not None and TOOL_PERMISSIONS[state]:
             specs = [self.schemas()[n] for n in sorted(TOOL_PERMISSIONS[state])]
-            proposals = owner.proposed_calls(state, req, specs, self.run_id, repeat_idx)
+            proposals, tokens = owner.proposed_calls(state, req, specs, self.run_id,
+                                                     repeat_idx)
             res.llm_calls += 1
+            res.input_tokens += tokens
             schemas = {n: s.parameters for n, s in self.schemas().items()}
             for call in proposals:
                 check = validate_tool_call(call, state, req, schemas,

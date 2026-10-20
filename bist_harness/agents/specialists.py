@@ -143,14 +143,15 @@ class SpecialistAgent:
         return AGENT_ROLES[self.key]
 
     def proposed_calls(self, state: State, req: AnalysisRequest, tool_specs: list[ToolSpec],
-                       run_id: str, repeat_idx: int) -> list[ToolCall]:
+                       run_id: str, repeat_idx: int) -> tuple[list[ToolCall], int]:
+        """LLM-proposed calls for this state and the tokens the proposal cost."""
         if not (self.propose_tools and self.llm and tool_specs):
-            return []
+            return [], 0
         prompt = TOOL_SELECTION.format(state=state.value, goal=STATE_GOALS.get(state, ""),
                                        ticker=req.ticker, as_of=req.as_of)
         resp = self.llm.generate(prompt, system=f"{COMMON}\n{self.role}", tools=tool_specs,
                                  run_id=run_id, repeat_idx=repeat_idx)
-        return list(resp.tool_calls)
+        return list(resp.tool_calls), resp.input_tokens + resp.output_tokens
 
 
 def build_agents(llm: LLMClient | None, propose_tools: bool) -> dict[str, SpecialistAgent]:
