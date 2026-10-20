@@ -45,3 +45,15 @@ def test_filters_universe_noise_and_builds_schema():
     assert r["url"] == "https://www.kap.org.tr/tr/Bildirim/1" and r["source"] == "KAP"
     assert str(r["published_ts"]) == "2026-01-05 18:45:00"
     assert {"event_id", "headline", "kap_category"} <= set(df.columns)
+
+
+def test_rate_limit_is_retried_with_backoff():
+    statuses = iter([429, 429, 200])
+    waits = []
+
+    def post(url, json, timeout):
+        return SimpleNamespace(status_code=next(statuses), json=lambda: [row(1)])
+
+    rows = fetch_range(date(2026, 1, 1), date(2026, 1, 2), post, sleep_s=0,
+                       sleep=waits.append)
+    assert len(rows) == 1 and waits == [30, 60]

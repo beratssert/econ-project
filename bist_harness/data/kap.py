@@ -31,9 +31,14 @@ def _body(start: date, end: date) -> dict:
 
 
 def fetch_range(start: date, end: date, http_post: HttpPost = requests.post,
-                sleep_s: float = 0.5, sleep=time.sleep) -> list[dict]:
-    """All disclosures between start and end; splits the range while a response is capped."""
-    resp = http_post(KAP_URL, json=_body(start, end), timeout=60)
+                sleep_s: float = 1.5, sleep=time.sleep, max_retries: int = 6) -> list[dict]:
+    """All disclosures between start and end; splits the range while a response is capped.
+    HTTP 429 (rate limit) is retried with exponential backoff."""
+    for attempt in range(max_retries + 1):
+        resp = http_post(KAP_URL, json=_body(start, end), timeout=60)
+        if resp.status_code != 429:
+            break
+        sleep(30 * 2 ** attempt)
     if resp.status_code != 200:
         raise RuntimeError(f"KAP {start}..{end}: HTTP {resp.status_code}")
     rows = resp.json()
@@ -41,13 +46,14 @@ def fetch_range(start: date, end: date, http_post: HttpPost = requests.post,
         sleep(sleep_s)
     if len(rows) >= MAX_ROWS and start < end:
         mid = start + (end - start) // 2
-        return (fetch_range(start, mid, http_post, sleep_s, sleep)
-                + fetch_range(mid + timedelta(days=1), end, http_post, sleep_s, sleep))
+        return (fetch_range(start, mid, http_post, sleep_s, sleep, max_retries)
+                + fetch_range(mid + timedelta(days=1), end, http_post, sleep_s, sleep,
+                              max_retries))
     return rows
 
 
 def fetch_kap_disclosures(start: date, end: date, tickers: Iterable[str], chunk_days: int = 3,
-                          http_post: HttpPost = requests.post, sleep_s: float = 0.5,
+                          http_post: HttpPost = requests.post, sleep_s: float = 1.5,
                           sleep=time.sleep, log=None) -> pd.DataFrame:
     tickers = set(tickers)
     out = []
