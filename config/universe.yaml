@@ -141,3 +141,13 @@ fundamental_priority:
   - ARCLK
   - CCOLA
   - AKBNK
+
+# Reporting basis of the priority subset. Default: tms29 (inflation-adjusted, comparatives
+# restated to the current purchasing power). Companies with a foreign functional currency and
+# banks (BDDK, exempt from TMS 29) report nominal comparatives; their YTD growth therefore mixes
+# real growth with FX translation / inflation. Verified by scripts/audit_fundamentals.py.
+fundamental_reporting_basis:
+  EREGL: nominal_usd_functional
+  THYAO: nominal_usd_functional
+  PGSUS: nominal_eur_functional
+  AKBNK: nominal_bank_bddk

@@ -90,6 +90,13 @@ def fundamental_priority(path: Path | None = None) -> list[str]:
     return list(_read_config(path).get("fundamental_priority", []))
 
 
+def reporting_basis(path: Path | None = None) -> dict[str, str]:
+    """Ticker -> reporting basis for the priority subset ('tms29' unless configured)."""
+    cfg = _read_config(path)
+    special = cfg.get("fundamental_reporting_basis", {}) or {}
+    return {t: special.get(t, "tms29") for t in cfg.get("fundamental_priority", [])}
+
+
 def build_sector_peer_groups(
     universe: pd.DataFrame | None = None,
     min_peers: int = 3,
