@@ -72,8 +72,8 @@ brew install poppler               # optional: pdftotext for the KAP PDF audit
 
 | Deliverable (section 36) | File |
 |---|---|
-| Final technical report | `reports/final_report.md` |
-| Classroom presentation | `reports/presentation.md` |
+| Final technical report | `reports/final_report.md` (PDF: `reports/final_report.pdf`) |
+| Classroom presentation | `reports/presentation.pdf` |
 | Data dictionary | `reports/data_dictionary.md` |
 | Fundamentals data audit | `reports/fundamentals_audit.md` |
 | Sector laggard / catch-up | `reports/scenario1_sector_catchup.md` |
