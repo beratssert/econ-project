@@ -85,3 +85,28 @@ def test_no_cloud_client_on_the_question_answering_path():
         text = p.read_text()
         for banned in ("GeminiClient", "google.genai", "openai", "anthropic", "load_llm_config"):
             assert banned not in text, (p.name, banned)
+
+
+def test_run_traces_writes_valid_scenario_files(tmp_path, monkeypatch):
+    import sys
+
+    from bist_harness.finetune import exam
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    rt = load_script("run_traces")
+    ask = sys.modules.get("ask") or load_script("ask")
+    sys.modules["ask"] = ask
+    llm = fake_llm()
+    monkeypatch.setattr(ask, "make_client", lambda args, cfg: llm)
+    monkeypatch.setattr(ask, "build_harness", lambda llm, use_rag=True: QAHarness(
+        ToolService(cut_context(make_tool_context(), CUT)), llm, CUT))
+    monkeypatch.setattr(rt, "OUT", tmp_path)
+    item = exam.EXAM[0]
+    monkeypatch.setattr(rt, "EXAM", [type(item)(item.scenario, "Bankalarda geride kalan?",
+                                                item.calls, {"label": "S1"})])
+    assert rt.main(["--repeats", "2"]) == 0
+    trace = json.loads((tmp_path / "scenario_S1.json").read_text())
+    assert validate_trace(trace) == []
+    assert trace["repeat_check"]["n_runs"] == 2 and trace["repeat_check"]["same_state"]
+    assert (tmp_path / "repeats" / "scenario_S1_run2.json").exists()
+    assert json.loads((tmp_path / "all_traces.json").read_text())["traces"][0]["scenario"] == "S1"
