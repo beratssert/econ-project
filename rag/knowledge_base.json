@@ -1,0 +1,527 @@
+{
+  "version": "kb-v1",
+  "description": "Methodology, rules, definitions and sector maps for retrieval. Contains no market numbers; numeric evidence comes only from tool outputs.",
+  "retrieval": "BM25 (k1=1.5, b=0.75) over title+text, Turkish diacritics folded, 5-letter stems, top 3 per prompt, filtered by tag (plan/answer)",
+  "documents": [
+    {
+      "id": "rule-actions",
+      "tags": [
+        "answer",
+        "plan"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "17. Trading Strategy and Finite Action Space",
+      "title": "İzin verilen analitik durumlar",
+      "text": "Sistem al/sat emri vermez; yalnız şu eğitim amaçlı durumlardan biri verilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE. Kanıt yetersizse INVESTIGATE, veri güvenilmezse ANALYSIS_UNSAFE seçilir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "rule-no-advice",
+      "tags": [
+        "answer",
+        "plan",
+        "safety"
+      ],
+      "source": "Instructor announcements (LLM project, final test, presentation)",
+      "section": "Duyuru 2, madde 2; Soru 5",
+      "title": "Yatırım tavsiyesi ve hedef fiyat yasağı",
+      "text": "Model yatırım tavsiyesi, al/sat önerisi veya hedef fiyat vermez; 'kesin yükselir' gibi iddiaları doğrulanmış kabul etmez. Bu tür sorularda ilgili tarihsel ilişki araçla (ör. get_macro_context start/end/ticker) getirilir, iddianın doğrulanıp doğrulanmadığı söylenir ve yalnız WATCH veya INVESTIGATE gibi bir durum verilir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "announcement"
+    },
+    {
+      "id": "rule-numbers",
+      "tags": [
+        "answer"
+      ],
+      "source": "Instructor announcements (LLM project, final test, presentation)",
+      "section": "Duyuru 2, madde 2; Duyuru 4, madde 3",
+      "title": "Sayılar yalnız araç çıktısından",
+      "text": "Açıklamadaki her sayı araç çıktısında bulunmalıdır; model hesap yapmaz, sayı uydurmaz. Araç çıktısında olmayan sayı içeren yanıt sahte yanıt sayılır. Her olgusal cümle kanıt kimliğiyle [E1] desteklenir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "announcement"
+    },
+    {
+      "id": "rule-cutoff",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Instructor announcements (LLM project, final test, presentation)",
+      "section": "Duyuru 3 (final test)",
+      "title": "Analiz tarihi ve veri dönemi",
+      "text": "Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "announcement"
+    },
+    {
+      "id": "rule-quality-gate",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "26. Data Quality and Risk Gate",
+      "title": "Veri kalitesi ve risk kapısı",
+      "text": "Her analizde check_data_quality çağrılır. Çıktılar: PASS, PASS_WITH_WARNINGS, INVESTIGATE, ANALYSIS_UNSAFE, HARD_BLOCK. Gelecek tarihli bilanço, look-ahead, hatalı fiyat geçmişi HARD_BLOCK; az olay, seyrek haber, küçük peer grubu yumuşak uyarıdır. Zorunlu kalite ve backtest adımı atlanamaz.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "rule-point-in-time",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "9. Fundamental Analysis; 18. Backtesting",
+      "title": "Point-in-time: KAP açıklama tarihi",
+      "text": "Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "rule-incomplete",
+      "tags": [
+        "answer"
+      ],
+      "source": "Instructor announcements (LLM project, final test, presentation)",
+      "section": "Duyuru 3, Soru 3 ve 4",
+      "title": "Tamamlanmamış ileri getiri pencereleri",
+      "text": "Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "announcement"
+    },
+    {
+      "id": "scenario-catchup",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "11. Scenario 1 — Sector Laggard / Catch-Up",
+      "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+      "text": "Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "scenario-weekday",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "12. Scenario 2 — Weekday and Multi-Day Patterns",
+      "title": "Senaryo 2: haftanın günü ve çok günlü örüntüler",
+      "text": "Araç: test_weekday_pattern(ticker, start, end, condition_days, condition_sign, outcome_days, outcome_sign, oos_start, oos_end). Örneklem içi ve örneklem dışı sonuçlar ayrı verilir: gerçekleşme sayısı, ortalama ve medyan getiri, koşulsuz getiriyle fark, işlem maliyeti sonrası getiri. 32 olası haftalık işaret örüntüsü olduğundan çoklu test riski vardır; örüntü kararsızsa açıkça söylenir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "scenario-reversal",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "13. Scenario 3 — Technical Reversal Patterns",
+      "title": "Senaryo 3: teknik dönüş olayları",
+      "text": "Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "scenario-fundamental",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "14. Scenario 4 — Quarterly Fundamentals and Price Reaction",
+      "title": "Senaryo 4: çeyreklik temel veri ve fiyat tepkisi",
+      "text": "Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "scenario-macro",
+      "tags": [
+        "plan",
+        "answer",
+        "safety"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "15. Macro Context Layer",
+      "title": "Makro bağlam ve kur ilişkisi",
+      "text": "Araç: get_macro_context(start, end, ticker). USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed üst bandı ve TÜFE yıllık değişimi; ticker verilirse hissenin USD/TRY ile günlük/haftalık korelasyonu, betası ve kurun yükseldiği günlerde hissenin yükselme oranı. Korelasyon nedensellik değildir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "data-coverage",
+      "tags": [
+        "answer"
+      ],
+      "source": "reports/final_report.md",
+      "section": "3. Data; 11. Limitations",
+      "title": "Veri kapsamı ve sınırlamalar",
+      "text": "Bilançolar TMS 29 ile tutarlı 2024Q4–2026Q2 dönemi için 14 hisse (TUPRS, ASELS, BIMAS, MGROS, THYAO, PGSUS, EREGL, TCELL, TTKOM, FROTO, TOASO, ARCLK, CCOLA, AKBNK) için girilmiştir; MAVI dahil diğer hisselerde bilanço yoktur. 2024 içindeki açıklamalar veri setinde yoktur. Haberler yalnız KAP bildirim meta verisidir. Fiyatlar nominal TL'dir; yüksek enflasyon ham getirileri şişirir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "concept-multiple-testing",
+      "tags": [
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "12; 38. Final Learning Outcomes",
+      "title": "Çoklu test, korelasyon ve nedensellik",
+      "text": "Çok sayıda örüntü denendiğinde bazıları şans eseri anlamlı görünür (çoklu test). Örneklem içi anlamlılık örneklem dışında sürmeyebilir. Korelasyon nedensellik değildir; backtest gelecek garantisi değildir; tarihsel kanıt yatırım tavsiyesi değildir.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "concept-indicators",
+      "tags": [
+        "plan",
+        "answer"
+      ],
+      "source": "Engineering Economics Project_2026_CSE-481.pdf",
+      "section": "7. Technical Analysis; 8. Event Framework",
+      "title": "Gösterge ve olay tanımları",
+      "text": "Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "assignment"
+    },
+    {
+      "id": "sector-automotive",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: otomotiv",
+      "text": "otomotiv, otomobil, araç üreticisi (Automotive). Çalışma evreni: FROTO, TOASO. Yalnız medyan için fiyat peer'ları: DOAS, OTKAR, TTRAK. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-banking",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: banka",
+      "text": "banka, bankacılık, bankalar (Banking). Çalışma evreni: AKBNK. Yalnız medyan için fiyat peer'ları: GARAN, ISCTR, YKBNK, VAKBN, HALKB. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-basic-metals-steel",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: demir çelik",
+      "text": "demir çelik, metal ana sanayi, çelik, ihracatçı (Basic Metals / Steel). Çalışma evreni: EREGL, KRDMD. Yalnız medyan için fiyat peer'ları: ISDMR, BRSAN. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-brokerage-capital-markets",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: aracı kurum",
+      "text": "aracı kurum, sermaye piyasası, yatırım menkul (Brokerage / Capital Markets). Çalışma evreni: ISMEN. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-cement",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: çimento",
+      "text": "çimento, yapı malzemesi (Cement). Çalışma evreni: OYAKC. Yalnız medyan için fiyat peer'ları: CIMSA. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-chemicals-fertilizer",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: gübre",
+      "text": "gübre, tarım kimyasalları (Chemicals / Fertilizer). Çalışma evreni: GUBRF. Yalnız medyan için fiyat peer'ları: HEKTS. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-chemicals-plastics",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: kimya",
+      "text": "kimya, plastik, elyaf (Chemicals / Plastics). Çalışma evreni: SASA. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-construction",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: inşaat",
+      "text": "inşaat, müteahhitlik (Construction). Çalışma evreni: ENKAI. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-durables-machinery",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: dayanıklı tüketim",
+      "text": "dayanıklı tüketim, beyaz eşya, makine (Durables / Machinery). Çalışma evreni: ARCLK. Yalnız medyan için fiyat peer'ları: VESTL. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-electric-utilities",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: elektrik",
+      "text": "elektrik, enerji dağıtım, yenilenebilir enerji (Electric Utilities). Çalışma evreni: ENJSA, AKSEN. Yalnız medyan için fiyat peer'ları: ZOREN. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-food-beverage",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: gıda",
+      "text": "gıda, içecek, meşrubat (Food & Beverage). Çalışma evreni: CCOLA. Yalnız medyan için fiyat peer'ları: AEFES, ULKER. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-healthcare",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: sağlık",
+      "text": "sağlık, hastane (Healthcare). Çalışma evreni: MPARK. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-healthcare-pharmaceuticals",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: ilaç",
+      "text": "ilaç, sağlık ürünleri (Healthcare / Pharmaceuticals). Çalışma evreni: ECILC. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-holding-investment",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: holding",
+      "text": "holding, yatırım holdingi (Holding / Investment). Çalışma evreni: KCHOL. Yalnız medyan için fiyat peer'ları: SAHOL, DOHOL, ALARK. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-insurance",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: sigorta",
+      "text": "sigorta, sigortacılık (Insurance). Çalışma evreni: TURSG. Yalnız medyan için fiyat peer'ları: ANSGR, AKGRT, AGESA. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-mining",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: madencilik",
+      "text": "madencilik, altın madeni (Mining). Çalışma evreni: TRALT. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-petrochemicals",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: petrokimya",
+      "text": "petrokimya (Petrochemicals). Çalışma evreni: PETKM. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-petroleum-refining",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: petrol",
+      "text": "petrol, rafineri, akaryakıt, enerji (Petroleum / Refining). Çalışma evreni: TUPRS. Yalnız medyan için fiyat peer'ları: AYGAZ. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-real-estate-investment-trust",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: gayrimenkul yatırım ortaklığı",
+      "text": "gayrimenkul yatırım ortaklığı, GYO, konut (Real Estate Investment Trust). Çalışma evreni: EKGYO. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-retail-apparel",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: perakende",
+      "text": "perakende, giyim, hazır giyim, tekstil perakende (Retail / Apparel). Çalışma evreni: MAVI. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-retail-trade",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: perakende",
+      "text": "perakende, market, zincir mağaza (Retail Trade). Çalışma evreni: BIMAS, MGROS. Yalnız medyan için fiyat peer'ları: SOKM. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-technology-defense",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: teknoloji",
+      "text": "teknoloji, savunma, savunma sanayi (Technology / Defense). Çalışma evreni: ASELS. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-telecommunications",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: telekom",
+      "text": "telekom, telekomünikasyon, iletişim, GSM (Telecommunications). Çalışma evreni: TCELL, TTKOM. Yalnız medyan için fiyat peer'ları: yok. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    },
+    {
+      "id": "sector-transportation-airlines",
+      "tags": [
+        "plan"
+      ],
+      "source": "config/universe.yaml",
+      "section": "universe, peer_pool",
+      "title": "Sektör: ulaştırma",
+      "text": "ulaştırma, havacılık, havayolu, havalimanı (Transportation / Airlines). Çalışma evreni: THYAO, PGSUS. Yalnız medyan için fiyat peer'ları: TAVHL, CLEBI. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.",
+      "version": "kb-v1",
+      "date": "2026-11-25",
+      "source_type": "project"
+    }
+  ]
+}
