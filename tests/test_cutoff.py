@@ -83,3 +83,54 @@ def test_no_cutoff_keeps_previous_behaviour(ctx):
     svc = ToolService(ctx)
     out = svc.call("calculate_indicators", ticker="AKBNK", as_of="2026-10-16")
     assert "data_cutoff" not in out
+
+
+def _perturbed(ctx):
+    """Same context with every post-cut-off observation changed."""
+    import copy
+
+    import numpy as np
+
+    t = pd.Timestamp(CUT)
+    bad = copy.copy(ctx)
+    ds = copy.copy(ctx.dataset)
+    rng = np.random.default_rng(0)
+    prices = {}
+    for k, df in ds.prices.items():
+        df2 = df.copy()
+        after = df2.index > t
+        for col in ("open", "high", "low", "close", "adj_close"):
+            df2.loc[after, col] *= rng.uniform(0.5, 1.5, after.sum())
+        df2.attrs = df.attrs
+        prices[k] = df2
+    ds.prices = prices
+    bench = ds.benchmark.copy()
+    bench.loc[bench.index > t, ["close", "adj_close"]] *= 3
+    ds.benchmark = bench
+    bad.dataset = ds
+    macro = {}
+    for k, v in ctx.macro_observations.items():
+        v2 = v.copy()
+        v2.loc[v2["available_from"] > t, "value"] *= 10
+        macro[k] = v2
+    bad.macro_observations = macro
+    return bad
+
+
+def test_outputs_do_not_depend_on_post_cutoff_data(ctx):
+    clean = ToolService(cut_context(ctx, CUT))
+    dirty = ToolService(cut_context(_perturbed(ctx), CUT))
+    calls = [
+        ("get_stock_history", {"ticker": "THYAO", "start": "2025-01-01", "end": CUT}),
+        ("calculate_indicators", {"ticker": "THYAO", "as_of": CUT}),
+        ("detect_reversal_events", {"ticker": "THYAO", "event_type": "bb_lower_touch",
+                                    "as_of": CUT, "horizon": 5}),
+        ("rank_sector_relative_strength", {"ticker": "AKBNK", "as_of": CUT}),
+        ("test_weekday_pattern", {"ticker": "THYAO", "weekday": "Mon", "start": "2025-01-01",
+                                  "end": CUT}),
+        ("get_macro_context", {"as_of": CUT}),
+        ("calculate_fundamental_change", {"ticker": "THYAO", "as_of": CUT}),
+    ]
+    for tool, args in calls:
+        a, b = clean.call(tool, **args), dirty.call(tool, **args)
+        assert a == b, tool
