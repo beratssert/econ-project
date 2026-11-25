@@ -1,0 +1,20 @@
+# Local model used by the question-answering layer (scripts/ask.py, scripts/run_traces.py).
+# Only the LoRA adapter (safetensors) is delivered; the base model is downloaded separately.
+base_model:
+  name: Qwen/Qwen2.5-7B-Instruct
+  revision: main
+  source: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+  license: Apache-2.0
+  ollama_base: qwen2.5:7b-instruct-q4_K_M
+adapter:
+  path: finetune/adapter/adapter_model.safetensors
+  config: finetune/adapter/adapter_config.json
+  format: safetensors (PEFT LoRA)
+ollama:
+  model: bist-qa          # built by scripts/build_ollama_model.py (base + adapter)
+  base_only_model: qwen2.5:7b-instruct-q4_K_M
+  host: http://127.0.0.1:11434
+generation:
+  temperature: 0.0
+  seed: 481
+  num_ctx: 8192
