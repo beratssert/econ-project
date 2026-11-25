@@ -49,11 +49,37 @@ def test_point_in_time_tables_are_cut(ctx, cut):
 
 def test_tools_cannot_see_beyond_cutoff(cut):
     svc = ToolService(cut)
-    out = svc.call("get_stock_history", ticker="AKBNK", start="2026-01-01", end="2026-10-16")
+    out = svc.call("get_stock_history", ticker="AKBNK", start="2026-01-01", end=CUT)
     assert out["last_date"] <= CUT
-    assert svc.call("calculate_indicators", ticker="AKBNK", as_of="2026-10-16")["as_of"] <= CUT
+    assert svc.call("calculate_indicators", ticker="AKBNK", as_of=CUT)["as_of"] <= CUT
 
 
 def test_truncate_dataset_is_idempotent(cut):
     again = truncate_dataset(cut.dataset, CUT)
     assert again.prices["THYAO"].equals(cut.dataset.prices["THYAO"])
+
+
+def test_tool_service_rejects_dates_after_cutoff(cut):
+    from bist_harness.tools.service import ToolError
+
+    svc = ToolService(cut)
+    for tool, args in [
+        ("get_stock_history", {"ticker": "AKBNK", "start": "2026-01-01", "end": "2026-09-11"}),
+        ("calculate_indicators", {"ticker": "AKBNK", "as_of": "2026-10-01"}),
+        ("get_macro_context", {"as_of": "2026-12-31"}),
+        ("run_backtest", {"variant": "A", "start": "2025-01-02", "end": "2026-10-16"}),
+    ]:
+        with pytest.raises(ToolError, match="after the analysis date"):
+            svc.call(tool, **args)
+    with pytest.raises(ToolError, match="bad date"):
+        svc.call("calculate_indicators", ticker="AKBNK", as_of="10/09/2026x")
+    with pytest.raises(ToolError, match="start is after end"):
+        svc.call("get_stock_history", ticker="AKBNK", start="2026-05-01", end="2026-01-01")
+    out = svc.call("calculate_indicators", ticker="AKBNK", as_of=CUT)
+    assert out["data_cutoff"] == CUT
+
+
+def test_no_cutoff_keeps_previous_behaviour(ctx):
+    svc = ToolService(ctx)
+    out = svc.call("calculate_indicators", ticker="AKBNK", as_of="2026-10-16")
+    assert "data_cutoff" not in out

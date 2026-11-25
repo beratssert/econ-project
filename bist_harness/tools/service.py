@@ -65,6 +65,9 @@ CHANGE_FIELDS = ["fiscal_period", "revenue_growth_ytd", "ebitda_growth_ytd",
                  "qoq_mixed_units"]
 
 
+DATE_ARGS = ("as_of", "start", "end", "is_start", "is_end", "oos_start", "oos_end")
+
+
 class ToolError(ValueError):
     pass
 
@@ -125,14 +128,36 @@ class ToolService:
         """Run a tool; when `log_to` is an analysis id, record the call for evidence/replay."""
         if tool not in self.TOOL_NAMES:
             raise ToolError(f"unknown tool {tool}")
+        self._check_dates(args)
         start = time.perf_counter()
         out = jsonable(getattr(self, tool)(**args))
+        if self.ctx.analysis_date is not None and isinstance(out, dict):
+            out.setdefault("data_cutoff", self.ctx.analysis_date.isoformat())
         if log_to:
             rec = ToolCallRecord(call_id=f"c{len(self.calls.get(log_to, [])) + 1}",
                                  tool=tool, args=jsonable(args), output=out, state=state,
                                  duration_s=round(time.perf_counter() - start, 4))
             self.calls.setdefault(log_to, []).append(rec)
         return out
+
+    def _check_dates(self, args: dict) -> None:
+        """Reject malformed dates and, under a cut-off, any date after the analysis date."""
+        cutoff = self.ctx.analysis_date
+        for key in DATE_ARGS:
+            if args.get(key) is None:
+                continue
+            try:
+                day = pd.Timestamp(args[key])
+            except (ValueError, TypeError) as exc:
+                raise ToolError(f"{key}: bad date {args[key]!r}") from exc
+            if pd.isna(day):
+                raise ToolError(f"{key}: bad date {args[key]!r}")
+            if cutoff is not None and day.normalize() > pd.Timestamp(cutoff):
+                raise ToolError(f"{key}={day.date()} is after the analysis date {cutoff}; "
+                                "information published later may not be used")
+        if args.get("start") is not None and args.get("end") is not None and \
+                pd.Timestamp(args["start"]) > pd.Timestamp(args["end"]):
+            raise ToolError("start is after end")
 
     def _ticker(self, ticker: str) -> pd.DataFrame:
         if ticker not in self.ds.prices:
