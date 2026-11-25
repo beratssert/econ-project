@@ -95,11 +95,19 @@ def build_server(service: ToolService) -> MCPServer:
                             analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("get_speech_features", analysis_id, as_of=as_of, video_id=video_id)
 
-    @server.tool(description="Backtest a strategy variant (A-D) with t+1 execution and costs.")
-    def run_backtest(variant: str, start: str, end: str, tickers: list[str] | None = None,
+    @server.tool(description="Backtest a strategy variant (A-D) with t+1 execution and costs; "
+                 "with strategy='catch_up' and `peers`, test whether past laggards of the group "
+                 "closed their gap within `horizons` sessions (hit rate, false positives).")
+    def run_backtest(start: str, end: str, variant: str | None = None,
+                     tickers: list[str] | None = None, strategy: str | None = None,
+                     peers: list[str] | None = None, ticker: str | None = None,
+                     window: int = 20, horizons: list[int] | None = None,
+                     min_gap: float = 0.03, require_strong_sector: bool = False,
                      analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("run_backtest", analysis_id, variant=variant, start=start, end=end,
-                            tickers=tickers)
+                            tickers=tickers, strategy=strategy, peers=peers, ticker=ticker,
+                            window=window, horizons=horizons, min_gap=min_gap,
+                            require_strong_sector=require_strong_sector)
 
     @server.tool(description="Risk and data-quality gate for the analysis bundle.")
     def check_data_quality(ticker: str, as_of: str, requires_fundamentals: bool = False,

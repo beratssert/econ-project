@@ -44,6 +44,7 @@ from bist_harness.quality.gate import FundamentalUse, GateInput, check_data_qual
 from bist_harness.research.calendar_patterns import daily_returns
 from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
+from bist_harness.research.qa_studies import catchup_backtest
 
 SNAPSHOT_COLUMNS = [
     "close", "rsi", "macd", "macd_signal", "macd_hist", "bb_mid", "bb_upper", "bb_lower",
@@ -417,8 +418,40 @@ class ToolService:
                                                     hard)
         return self._signal_frame
 
-    def run_backtest(self, variant: str, start: str, end: str,
-                     tickers: list[str] | None = None) -> dict:
+    def _closes_frame(self, tickers: list[str]) -> pd.DataFrame:
+        frame = pd.DataFrame({t: self._ticker(t)["adj_close"] for t in tickers})
+        return frame.reindex(self.ds.calendar.index).dropna(how="all")
+
+    def run_backtest(self, variant: str | None = None, start: str | None = None,
+                     end: str | None = None, tickers: list[str] | None = None,
+                     strategy: str | None = None, peers: list[str] | None = None,
+                     ticker: str | None = None, window: int = 20,
+                     horizons: list[int] | None = None, min_gap: float = 0.03,
+                     require_strong_sector: bool = False) -> dict:
+        if start is None or end is None:
+            raise ToolError("start and end are required")
+        if strategy is not None:
+            if strategy != "catch_up":
+                raise ToolError(f"unknown strategy {strategy}; expected 'catch_up'")
+            members = list(dict.fromkeys([*(peers or []), *([ticker] if ticker else [])]))
+            if len(members) < 2:
+                if ticker and ticker in self.ds.peer_groups:
+                    members = [ticker, *self.ds.peer_groups[ticker].peers]
+                else:
+                    raise ToolError("catch_up needs `peers` (two or more tickers)")
+            hz = tuple(sorted(set(horizons or (5, 10, 20))))
+            if any(h < 1 or h > 60 for h in hz) or not 1 <= window <= 120:
+                raise ToolError("horizons must be 1-60 and window 1-120 sessions")
+            if min_gap < 0:
+                raise ToolError("min_gap must be non-negative (a fraction, 0.03 = 3%)")
+            out = catchup_backtest(self._closes_frame(members), start, end, window, hz,
+                                   min_gap, ticker=ticker,
+                                   require_strong_sector=require_strong_sector)
+            out.update({"execution": "signal at close t, entry at close t+1, exit h sessions "
+                                     "later", "execution_lag": 1})
+            return out
+        if variant is None:
+            raise ToolError("variant (A-D) or strategy='catch_up' is required")
         variants = generate_strategy_variants()
         if variant not in variants:
             raise ToolError(f"unknown variant {variant}")

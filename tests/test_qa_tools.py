@@ -47,3 +47,18 @@ def test_peer_group_validation(svc):
 def test_ticker_mode_unchanged(svc):
     out = svc.call("rank_sector_relative_strength", ticker="AKBNK", as_of=CUT)
     assert out["lag_score"] == pytest.approx(out["ret"] - out["peer_median_ret"])
+
+
+def test_catchup_backtest_tool(svc):
+    out = svc.call("run_backtest", strategy="catch_up", peers=["AKBNK", "GARAN", "ISCTR"],
+                   start="2025-01-01", end=CUT, horizons=[5, 10, 20], min_gap=0.02)
+    assert out["strategy"] == "catch_up" and out["execution_lag"] == 1
+    assert set(out["horizons"]) == {"5", "10", "20"}
+    assert out["end"] <= CUT
+    with pytest.raises(ToolError, match="after the analysis date"):
+        svc.call("run_backtest", strategy="catch_up", peers=["AKBNK", "GARAN"],
+                 start="2025-01-01", end="2026-10-01")
+    with pytest.raises(ToolError, match="unknown strategy"):
+        svc.call("run_backtest", strategy="momentum", start="2025-01-01", end=CUT)
+    with pytest.raises(ToolError, match="variant"):
+        svc.call("run_backtest", start="2025-01-01", end=CUT)

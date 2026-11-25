@@ -1,0 +1,58 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from bist_harness.research.qa_studies import ROUND_TRIP, catchup_backtest
+
+
+def _closes():
+    """Three members; C drops 10% over days 20-24 and recovers fully by day 30."""
+    idx = pd.bdate_range("2024-01-01", periods=80)
+    a = pd.Series(100.0, index=idx)
+    b = pd.Series(100.0, index=idx)
+    c = pd.Series(100.0, index=idx)
+    c.iloc[20:25] = np.linspace(98, 90, 5)
+    c.iloc[25:30] = np.linspace(92, 100, 5)
+    c.iloc[30:] = 100.0
+    return pd.DataFrame({"A": a, "B": b, "C": c})
+
+
+def test_catchup_detects_closed_gap():
+    out = catchup_backtest(_closes(), "2024-01-01", "2024-04-30", window=5, horizons=(5, 10),
+                           min_gap=0.05, cooldown=20)
+    assert out["n_signals"] == 1
+    sig = out["recent_signals"][0]
+    assert sig["ticker"] == "C" and sig["gap"] <= -0.05
+    h5 = out["horizons"]["5"]
+    assert h5["n_complete"] == 1 and h5["n_closed"] == 1 and h5["n_false_positive"] == 0
+    assert h5["hit_rate"] == 1.0
+    assert h5["mean_raw_after_cost"] == pytest.approx(sig["raw_5d"] - ROUND_TRIP)
+
+
+def test_signals_near_end_are_incomplete_not_filled():
+    closes = _closes()
+    out = catchup_backtest(closes, "2024-01-01", closes.index[24], window=5, horizons=(5,),
+                           min_gap=0.05)
+    h5 = out["horizons"]["5"]
+    assert h5["n_complete"] == 0 and h5["n_incomplete"] == 1
+    assert out["incomplete_signal_dates"]
+    assert "NO_COMPLETE_SIGNALS_5D" in out["warnings"]
+
+
+def test_end_limits_outcomes_even_if_later_prices_exist():
+    closes = _closes()
+    full = catchup_backtest(closes, "2024-01-01", closes.index[40], window=5, horizons=(5,),
+                            min_gap=0.05)
+    later = closes.copy()
+    later.iloc[41:] *= 5
+    assert catchup_backtest(later, "2024-01-01", closes.index[40], window=5, horizons=(5,),
+                            min_gap=0.05) == full
+
+
+def test_strong_sector_filter_and_ticker_filter():
+    out = catchup_backtest(_closes(), "2024-01-01", "2024-04-30", window=5, horizons=(5,),
+                           min_gap=0.05, require_strong_sector=True)
+    assert out["n_signals"] == 0  # the group median return is 0, not strong
+    out = catchup_backtest(_closes(), "2024-01-01", "2024-04-30", window=5, horizons=(5,),
+                           min_gap=0.05, ticker="A")
+    assert out["n_signals"] == 0
