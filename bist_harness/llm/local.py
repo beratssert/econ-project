@@ -1,0 +1,108 @@
+"""Local model clients: no cloud API, no response cache.
+
+`OllamaClient` talks to an Ollama server on this machine only (localhost); a non-local host is
+refused, so the delivered system cannot reach a cloud model by configuration. Responses are
+never cached: every call is a real generation, which keeps the trace honest (the same question
+asked twice runs the model twice). Temperature 0 and a fixed seed make runs repeatable.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Sequence
+from typing import Any
+from urllib.parse import urlparse
+
+import requests
+
+from bist_harness.llm.client import LLMResponse, Message, ToolSpec
+
+DEFAULT_HOST = "http://127.0.0.1:11434"
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+DEFAULT_SEED = 481
+HttpPost = Callable[..., Any]
+
+
+class LocalModelError(RuntimeError):
+    pass
+
+
+def assert_local(url: str) -> str:
+    host = urlparse(url).hostname
+    if host not in LOCAL_HOSTS:
+        raise LocalModelError(f"refusing non-local model host {host!r}; the system runs offline")
+    return url
+
+
+def to_chat_messages(messages: Sequence[Message] | str, system: str | None) -> list[dict]:
+    msgs = [Message(role="user", text=messages)] if isinstance(messages, str) else list(messages)
+    out = [{"role": "system", "content": system}] if system else []
+    for m in msgs:
+        role = {"model": "assistant", "assistant": "assistant", "tool": "user"}.get(m.role,
+                                                                                   "user")
+        out.append({"role": role, "content": m.text or ""})
+    return out
+
+
+class OllamaClient:
+    """Chat completions from a local Ollama model (e.g. the fine-tuned adapter on its base)."""
+
+    supports_json_schema = True
+    thinking_level = "none"
+
+    def __init__(self, model: str, host: str = DEFAULT_HOST, temperature: float = 0.0,
+                 seed: int = DEFAULT_SEED, num_ctx: int = 8192, num_predict: int = 1024,
+                 timeout_s: float = 900.0, http_post: HttpPost | None = None):
+        self.model = model
+        self.host = assert_local(host.rstrip("/"))
+        self.temperature = temperature
+        self.seed = seed
+        self.num_ctx = num_ctx
+        self.num_predict = num_predict
+        self.timeout_s = timeout_s
+        self._post = http_post or requests.post
+        self.cache = None  # never cached
+
+    def options(self) -> dict:
+        return {"temperature": self.temperature, "seed": self.seed, "num_ctx": self.num_ctx,
+                "num_predict": self.num_predict, "top_k": 1, "top_p": 1.0}
+
+    def generate(self, messages: Sequence[Message] | str, system: str | None = None,
+                 tools: Sequence[ToolSpec] | None = None, run_id: str = "default",
+                 repeat_idx: int = 0, use_cache: bool = False,
+                 json_schema: dict | None = None) -> LLMResponse:
+        payload: dict[str, Any] = {"model": self.model,
+                                   "messages": to_chat_messages(messages, system),
+                                   "stream": False, "options": self.options(),
+                                   "keep_alive": "30m"}
+        if json_schema is not None:
+            payload["format"] = json_schema
+        t0 = time.perf_counter()
+        try:
+            resp = self._post(f"{self.host}/api/chat", json=payload, timeout=self.timeout_s)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as exc:
+            raise LocalModelError(f"local model call failed: {exc}") from exc
+        text = (data.get("message") or {}).get("content", "")
+        return LLMResponse(text=text, tool_calls=[], model=data.get("model", self.model),
+                           thinking_level=self.thinking_level,
+                           latency_s=round(time.perf_counter() - t0, 3),
+                           input_tokens=int(data.get("prompt_eval_count") or 0),
+                           output_tokens=int(data.get("eval_count") or 0), cached=False)
+
+    def describe(self) -> dict:
+        """Model name, digest and parameters as reported by the local server (for traces)."""
+        try:
+            resp = self._post(f"{self.host}/api/show", json={"model": self.model},
+                              timeout=30)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as exc:
+            return {"model": self.model, "error": str(exc)}
+        details = data.get("details", {})
+        return {"model": self.model, "backend": "ollama", "host": self.host,
+                "family": details.get("family"), "parameter_size": details.get("parameter_size"),
+                "quantization": details.get("quantization_level"),
+                "modified_at": data.get("modified_at"),
+                "adapter": "ADAPTER" in (data.get("modelfile") or "")}
