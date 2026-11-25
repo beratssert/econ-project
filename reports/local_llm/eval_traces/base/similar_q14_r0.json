@@ -1,0 +1,945 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "6e728e96e652",
+  "scenario": "technical_reversal",
+  "question": "RSI dibi (RSI yerel dip) sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: RSI dibi / Supertrend düşüş yönündeyken.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "qwen2.5:7b-instruct-q4_K_M",
+    "backend": "ollama",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": null,
+    "adapter_sha256": null,
+    "fine_tuned": false,
+    "runtime": {
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "backend": "ollama",
+      "host": "http://127.0.0.1:11434",
+      "family": "qwen2",
+      "parameter_size": "7.6B",
+      "quantization": "Q4_K_M",
+      "modified_at": "2026-11-25T15:54:29.660503136+03:00",
+      "adapter": false
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "2e3176e"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "RSI dibi (RSI yerel dip) sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: RSI dibi / Supertrend düşüş yönündeyken."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: RSI dibi (RSI yerel dip) sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: RSI dibi / Supertrend düşüş yönündeyken.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TURSG, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TURSG, as_of=2026-09-10) -> {\"close\":6.15,\"rsi\":50.1995,\"macd\":0.0009,\"macd_signal\":-0.0158,\"macd_hist\":0.0168,\"bb_mid\":6.1224,\"bb_upper\":6.312,\"bb_lower\":5.9328,\"bb_pct_b\":0.5727,\"bb_bandwidth\":0.0619,\"atr\":0.1805,\"atr_pct\":0.0293,\"vol_regime\":\"low\",\"kama\":6.1512,\"kama_slope_atr\":0.036,\"kama_state\":\"flattening\",\"kama_distance\":-0.0002,\"st_line\":6.4438,\"st_state\":\"bearish\",\"st_flip\":0.0,\"st_bars_in_state\":13.0,\"tenkan\":6.145,\"kijun\":6.1669,\"cloud_top\":6.3194,\"cloud_bottom\":6.2974,\"cloud_position\":\"below\",\"tk_relation\":\"bearish\",\"volume_z\":1.5891,\"volume_regime\":\"high\",\"support\":5.9679,\"resistance\":6.3462,\"support_distance\":0.0305,\"resistance_distance\":0.0319,\"sma_50\":6.1686,\"sma_200\":6.1751,\"ticker\":\"TURSG\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TURSG, event_type=rsi_local_trough, as_of=2026-09-10, start=2024-07-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['rsi_local_trough', 'volume_high'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"TURSG\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"rsi_local_trough\",\"start\":\"2024-07-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":12,\"horizons\":{\"1\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":8,\"success_rate_pct\":33.33,\"mean_strength_pct\":0.2,\"median_strength_pct\":-0.48,\"mean_return_pct\":0.2,\"n_high_above_entry\":12},\"3\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":6,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.72,\"median_strength_pct\":-0.23,\"mean_return_pct\":-0.72,\"n_high_above_entry\":12},\"5\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":7,\"success_rate_pct\":41.67,\"mean_strength_pct\":-0.24,\"median_strength_pct\":-0.5,\"mean_return_pct\":-0.24,\"n_high_above_entry\":12},\"10\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":7,\"success_rate_pct\":41.67,\"mean_strength_pct\":-2.21,\"median_strength_pct\":-1.67,\"mean_return_pct\":-2.21,\"n_high_above_entry\":12}}},\"condition_sets\":[{\"n_events\":2,\"horizons\":{\"1\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":1,\"n_failure\":1,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.47,\"median_strength_pct\":-0.47,\"mean_return_pct\":-0.47,\"n_high_above_entry\":2},\"3\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":2,\"success_rate_pct\":0.0,\"mean_strength_pct\":-6.09,\"median_strength_pct\":-6.09,\"mean_return_pct\":-6.09,\"n_high_above_entry\":2},\"5\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":2,\"success_rate_pct\":0.0,\"mean_strength_pct\":-5.56,\"median_strength_pct\":-5.56,\"mean_return_pct\":-5.56,\"n_high_above_entry\":2},\"10\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":1,\"n_failure\":1,\"success_rate_pct\":50.0,\"mean_strength_pct\":-4.55,\"median_strength_pct\":-4.55,\"mean_return_pct\":-4.55,\"n_high_above_entry\":2}},\"conditions\":[\"rsi_local_trough\",\"volume_high\"]},{\"n_events\":10,\"horizons\":{\"1\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":6,\"success_rate_pct\":40.0,\"mean_strength_pct\":0.33,\"median_strength_pct\":-0.48,\"mean_return_pct\":0.33,\"n_high_above_entry\":10},\"3\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":4,\"success_rate_pct\":60.0,\"mean_strength_pct\":-0.17,\"median_strength_pct\":0.97,\"mean_return_pct\":-0.17,\"n_high_above_entry\":10},\"5\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":5,\"success_rate_pct\":50.0,\"mean_strength_pct\":0.22,\"median_strength_pct\":0.9,\"mean_return_pct\":0.22,\"n_high_above_entry\":10},\"10\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":5,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.91,\"median_strength_pct\":0.17,\"mean_return_pct\":-0.91,\"n_high_above_entry\":10}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:rsi_local_trough+volume_high\"]}\n[E4] check_data_quality(ticker=TURSG, as_of=2026-09-10, analysis_id=6e728e96e652) -> {\"status\":\"PASS_WITH_WARNINGS\",\"hard_blocks\":[],\"warnings\":[{\"code\":\"FEW_HISTORICAL_EVENTS\",\"severity\":\"soft\",\"detail\":\"12 comparable events\"}],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok; model bazı hisseler için veri kalitesi kontrolünü atladı; harness ekledi; [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:rsi_local_trough+volume_high; [E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS; [E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "RSI dibi (RSI yerel dip) sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: RSI dibi / Supertrend düşüş yönündeyken."
+        }
+      ],
+      "response": "{\n  \"scenario\": \"technical_reversal\",\n  \"calls\": [\n    {\n      \"name\": \"calculate_indicators\",\n      \"arguments\": {\n        \"ticker\": \"TURSG\",\n        \"as_of\": \"2026-09-10\"\n      }\n    },\n    {\n      \"name\": \"detect_reversal_events\",\n      \"arguments\": {\n        \"ticker\": \"TURSG\",\n        \"event_type\": \"rsi_local_trough\",\n        \"as_of\": \"2026-09-10\",\n        \"start\": \"2024-07-01\",\n        \"end\": \"2026-09-10\",\n        \"horizons\": [1, 3, 5, 10],\n        \"condition_sets\": [\n          [\"rsi_local_trough\", \"volume_high\"],\n          [\"supertrend_bearish\", \"below_cloud\"]\n        ]\n      }\n    }\n  ]\n}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-25T13:35:28.091+00:00",
+      "finished_at": "2026-11-25T13:35:52.244+00:00",
+      "latency_s": 24.153,
+      "input_tokens": 1602,
+      "output_tokens": 209,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: RSI dibi (RSI yerel dip) sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: RSI dibi / Supertrend düşüş yönündeyken.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TURSG, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TURSG, as_of=2026-09-10) -> {\"close\":6.15,\"rsi\":50.1995,\"macd\":0.0009,\"macd_signal\":-0.0158,\"macd_hist\":0.0168,\"bb_mid\":6.1224,\"bb_upper\":6.312,\"bb_lower\":5.9328,\"bb_pct_b\":0.5727,\"bb_bandwidth\":0.0619,\"atr\":0.1805,\"atr_pct\":0.0293,\"vol_regime\":\"low\",\"kama\":6.1512,\"kama_slope_atr\":0.036,\"kama_state\":\"flattening\",\"kama_distance\":-0.0002,\"st_line\":6.4438,\"st_state\":\"bearish\",\"st_flip\":0.0,\"st_bars_in_state\":13.0,\"tenkan\":6.145,\"kijun\":6.1669,\"cloud_top\":6.3194,\"cloud_bottom\":6.2974,\"cloud_position\":\"below\",\"tk_relation\":\"bearish\",\"volume_z\":1.5891,\"volume_regime\":\"high\",\"support\":5.9679,\"resistance\":6.3462,\"support_distance\":0.0305,\"resistance_distance\":0.0319,\"sma_50\":6.1686,\"sma_200\":6.1751,\"ticker\":\"TURSG\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TURSG, event_type=rsi_local_trough, as_of=2026-09-10, start=2024-07-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['rsi_local_trough', 'volume_high'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"TURSG\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"rsi_local_trough\",\"start\":\"2024-07-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":12,\"horizons\":{\"1\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":8,\"success_rate_pct\":33.33,\"mean_strength_pct\":0.2,\"median_strength_pct\":-0.48,\"mean_return_pct\":0.2,\"n_high_above_entry\":12},\"3\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":6,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.72,\"median_strength_pct\":-0.23,\"mean_return_pct\":-0.72,\"n_high_above_entry\":12},\"5\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":7,\"success_rate_pct\":41.67,\"mean_strength_pct\":-0.24,\"median_strength_pct\":-0.5,\"mean_return_pct\":-0.24,\"n_high_above_entry\":12},\"10\":{\"n_complete\":12,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":7,\"success_rate_pct\":41.67,\"mean_strength_pct\":-2.21,\"median_strength_pct\":-1.67,\"mean_return_pct\":-2.21,\"n_high_above_entry\":12}}},\"condition_sets\":[{\"n_events\":2,\"horizons\":{\"1\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":1,\"n_failure\":1,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.47,\"median_strength_pct\":-0.47,\"mean_return_pct\":-0.47,\"n_high_above_entry\":2},\"3\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":2,\"success_rate_pct\":0.0,\"mean_strength_pct\":-6.09,\"median_strength_pct\":-6.09,\"mean_return_pct\":-6.09,\"n_high_above_entry\":2},\"5\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":2,\"success_rate_pct\":0.0,\"mean_strength_pct\":-5.56,\"median_strength_pct\":-5.56,\"mean_return_pct\":-5.56,\"n_high_above_entry\":2},\"10\":{\"n_complete\":2,\"n_incomplete\":0,\"n_success\":1,\"n_failure\":1,\"success_rate_pct\":50.0,\"mean_strength_pct\":-4.55,\"median_strength_pct\":-4.55,\"mean_return_pct\":-4.55,\"n_high_above_entry\":2}},\"conditions\":[\"rsi_local_trough\",\"volume_high\"]},{\"n_events\":10,\"horizons\":{\"1\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":6,\"success_rate_pct\":40.0,\"mean_strength_pct\":0.33,\"median_strength_pct\":-0.48,\"mean_return_pct\":0.33,\"n_high_above_entry\":10},\"3\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":4,\"success_rate_pct\":60.0,\"mean_strength_pct\":-0.17,\"median_strength_pct\":0.97,\"mean_return_pct\":-0.17,\"n_high_above_entry\":10},\"5\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":5,\"success_rate_pct\":50.0,\"mean_strength_pct\":0.22,\"median_strength_pct\":0.9,\"mean_return_pct\":0.22,\"n_high_above_entry\":10},\"10\":{\"n_complete\":10,\"n_incomplete\":0,\"n_success\":5,\"n_failure\":5,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.91,\"median_strength_pct\":0.17,\"mean_return_pct\":-0.91,\"n_high_above_entry\":10}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:rsi_local_trough+volume_high\"]}\n[E4] check_data_quality(ticker=TURSG, as_of=2026-09-10, analysis_id=6e728e96e652) -> {\"status\":\"PASS_WITH_WARNINGS\",\"hard_blocks\":[],\"warnings\":[{\"code\":\"FEW_HISTORICAL_EVENTS\",\"severity\":\"soft\",\"detail\":\"12 comparable events\"}],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok; model bazı hisseler için veri kalitesi kontrolünü atladı; harness ekledi; [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:rsi_local_trough+volume_high; [E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS; [E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "RSI dibi sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arası incelenmiştir. RSI dibi sinyali, RSI değerinin yerel bir minimuma ulaşması anlamına gelir. Ancak, bu sinyal, Supertrend ve Ichimoku bulutu gibi diğer teknik indikatörlerle birlikte incelenmiştir. Koşullar, RSI dibi / Supertrend düşüş yönündeyken karşılanmıştır.\n\nAraç çıktıları, RSI dibi sinyallerinin 1, 3, 5 ve 10 günlük ileri getirilerinde incelenmesi için kullanılmıştır. Toplam 12 tane RSI dibi sinyali tespit edilmiştir. Ancak, bu olayların ileri getirileri tamamlanmamış olabilir, çünkü 5 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu nedenle, bu olayların tamamlanmamış ileri getiri penceresi olarak kabul edilir.\n\n1 günlük ileri getiri penceresinde, 12 tane sinyalden 4 tanesi başarıya ulaşmıştır (success_rate_pct: 33.33%). 3 günlük ileri getiri penceresinde, 6 tane sinyalden 6 tanesi başarıya ulaşmıştır (success_rate_pct: 50.0%). 5 günlük ileri getiri penceresinde, 5 tane sinyalden 5 tanesi başarıya ulaşmıştır (success_rate_pct: 41.67%). 10 günlük ileri getiri penceresinde, 5 tane sinyalden 5 tanesi başarıya ulaşmıştır (success_rate_pct: 41.67%).\n\nBununla birlikte, küçük örneklem uyarısı bulunmaktadır. [E3] ve [E4] araç çıktıları, FEW_EVENTS ve FEW_HISTORICAL_EVENTS uyarısı verir. Bu, olay sayısının az olduğu ve veri kalitesinin düşük olduğu anlamına gelir. Bu durum, analiz güvenilirliğini olumsuz etkileyebilir.\n\nKoşullar, RSI dibi / Supertrend düşüş yönündeyken karşılanmıştır, ancak küçük örneklem uyarısı nedeniyle bu sinyal, güvenilir bir al/sat önerisi olarak kabul edilemez. Bu durum, analiz güvenliği riski olarak kabul edilebilir.\n\nAnalitik durum: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-25T13:35:52.348+00:00",
+      "finished_at": "2026-11-25T13:37:16.940+00:00",
+      "latency_s": 84.592,
+      "input_tokens": 2719,
+      "output_tokens": 611,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.7818
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0979
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 15.4223
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.7818
+        },
+        {
+          "id": "rule-incomplete",
+          "title": "Tamamlanmamış ileri getiri pencereleri",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.4775
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0979
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "technical_reversal",
+    "calls": [
+      {
+        "name": "calculate_indicators",
+        "arguments": {
+          "ticker": "TURSG",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "TURSG",
+          "event_type": "rsi_local_trough",
+          "as_of": "2026-09-10",
+          "start": "2024-07-01",
+          "end": "2026-09-10",
+          "horizons": [
+            1,
+            3,
+            5,
+            10
+          ],
+          "condition_sets": [
+            [
+              "rsi_local_trough",
+              "volume_high"
+            ],
+            [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "harness",
+      "started_at": "2026-11-25T13:35:52.245+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:35:52.246+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "calculate_indicators",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10"
+      },
+      "state": "CALCULATE_TECHNICALS",
+      "source": "model",
+      "started_at": "2026-11-25T13:35:52.246+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "close": 6.15,
+        "rsi": 50.199481,
+        "macd": 0.000946,
+        "macd_signal": -0.01584,
+        "macd_hist": 0.016786,
+        "bb_mid": 6.122428,
+        "bb_upper": 6.312043,
+        "bb_lower": 5.932813,
+        "bb_pct_b": 0.572706,
+        "bb_bandwidth": 0.061941,
+        "atr": 0.180495,
+        "atr_pct": 0.029349,
+        "vol_regime": "low",
+        "kama": 6.151184,
+        "kama_slope_atr": 0.035952,
+        "kama_state": "flattening",
+        "kama_distance": -0.000192,
+        "st_line": 6.443837,
+        "st_state": "bearish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 13.0,
+        "tenkan": 6.145,
+        "kijun": 6.166923,
+        "cloud_top": 6.319351,
+        "cloud_bottom": 6.297392,
+        "cloud_position": "below",
+        "tk_relation": "bearish",
+        "volume_z": 1.589125,
+        "volume_regime": "high",
+        "support": 5.967938,
+        "resistance": 6.346245,
+        "support_distance": 0.030507,
+        "resistance_distance": 0.03191,
+        "sma_50": 6.168556,
+        "sma_200": 6.175126,
+        "ticker": "TURSG",
+        "as_of": "2026-09-10",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:35:52.274+00:00",
+      "duration_s": 0.0284
+    },
+    {
+      "name": "detect_reversal_events",
+      "arguments": {
+        "ticker": "TURSG",
+        "event_type": "rsi_local_trough",
+        "as_of": "2026-09-10",
+        "start": "2024-07-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "rsi_local_trough",
+            "volume_high"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-25T13:35:52.274+00:00",
+      "date_range": {
+        "as_of": "2026-09-10",
+        "start": "2024-07-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "TURSG",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "rsi_local_trough",
+        "start": "2024-07-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 12,
+          "horizons": {
+            "1": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 4,
+              "n_failure": 8,
+              "success_rate": 0.333333,
+              "mean_strength": 0.001996,
+              "median_strength": -0.00485,
+              "mean_return": 0.001996,
+              "n_high_above_entry": 12
+            },
+            "3": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 6,
+              "n_failure": 6,
+              "success_rate": 0.5,
+              "mean_strength": -0.007229,
+              "median_strength": -0.002254,
+              "mean_return": -0.007229,
+              "n_high_above_entry": 12
+            },
+            "5": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 5,
+              "n_failure": 7,
+              "success_rate": 0.416667,
+              "mean_strength": -0.002379,
+              "median_strength": -0.005031,
+              "mean_return": -0.002379,
+              "n_high_above_entry": 12
+            },
+            "10": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 5,
+              "n_failure": 7,
+              "success_rate": 0.416667,
+              "mean_strength": -0.02205,
+              "median_strength": -0.016682,
+              "mean_return": -0.02205,
+              "n_high_above_entry": 12
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 2,
+            "horizons": {
+              "1": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 1,
+                "n_failure": 1,
+                "success_rate": 0.5,
+                "mean_strength": -0.004741,
+                "median_strength": -0.004741,
+                "mean_return": -0.004741,
+                "n_high_above_entry": 2
+              },
+              "3": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 2,
+                "success_rate": 0.0,
+                "mean_strength": -0.06087,
+                "median_strength": -0.06087,
+                "mean_return": -0.06087,
+                "n_high_above_entry": 2
+              },
+              "5": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 2,
+                "success_rate": 0.0,
+                "mean_strength": -0.05564,
+                "median_strength": -0.05564,
+                "mean_return": -0.05564,
+                "n_high_above_entry": 2
+              },
+              "10": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 1,
+                "n_failure": 1,
+                "success_rate": 0.5,
+                "mean_strength": -0.04553,
+                "median_strength": -0.04553,
+                "mean_return": -0.04553,
+                "n_high_above_entry": 2
+              }
+            },
+            "conditions": [
+              "rsi_local_trough",
+              "volume_high"
+            ],
+            "definitions": {
+              "rsi_local_trough": "RSI(14) at or below 35 on the event day (RSI low zone)",
+              "volume_high": "volume regime high (volume z-score above its threshold)"
+            }
+          },
+          {
+            "n_events": 10,
+            "horizons": {
+              "1": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 6,
+                "success_rate": 0.4,
+                "mean_strength": 0.003313,
+                "median_strength": -0.00485,
+                "mean_return": 0.003313,
+                "n_high_above_entry": 10
+              },
+              "3": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 4,
+                "success_rate": 0.6,
+                "mean_strength": -0.001723,
+                "median_strength": 0.009739,
+                "mean_return": -0.001723,
+                "n_high_above_entry": 10
+              },
+              "5": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 5,
+                "n_failure": 5,
+                "success_rate": 0.5,
+                "mean_strength": 0.00218,
+                "median_strength": 0.009009,
+                "mean_return": 0.00218,
+                "n_high_above_entry": 10
+              },
+              "10": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 5,
+                "n_failure": 5,
+                "success_rate": 0.5,
+                "mean_strength": -0.0091,
+                "median_strength": 0.001709,
+                "mean_return": -0.0091,
+                "n_high_above_entry": 10
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ],
+            "definitions": {
+              "supertrend_bearish": "Supertrend direction bearish",
+              "below_cloud": "close below the Ichimoku cloud"
+            }
+          }
+        ],
+        "incomplete_event_dates": [],
+        "success_definition": "direction-adjusted close-to-close return after h sessions is positive",
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:rsi_local_trough+volume_high"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:35:52.347+00:00",
+      "duration_s": 0.0722
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10",
+        "analysis_id": "6e728e96e652"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-25T13:35:52.347+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS_WITH_WARNINGS",
+        "hard_blocks": [],
+        "warnings": [
+          {
+            "code": "FEW_HISTORICAL_EVENTS",
+            "severity": "soft",
+            "detail": "12 comparable events"
+          }
+        ],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:35:52.347+00:00",
+      "duration_s": 0.0006
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "calculate_indicators",
+      "source": "model",
+      "state": "CALCULATE_TECHNICALS",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "close": 6.15,
+        "rsi": 50.1995,
+        "macd": 0.0009,
+        "macd_signal": -0.0158,
+        "macd_hist": 0.0168,
+        "bb_mid": 6.1224,
+        "bb_upper": 6.312,
+        "bb_lower": 5.9328,
+        "bb_pct_b": 0.5727,
+        "bb_bandwidth": 0.0619,
+        "atr": 0.1805,
+        "atr_pct": 0.0293,
+        "vol_regime": "low",
+        "kama": 6.1512,
+        "kama_slope_atr": 0.036,
+        "kama_state": "flattening",
+        "kama_distance": -0.0002,
+        "st_line": 6.4438,
+        "st_state": "bearish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 13.0,
+        "tenkan": 6.145,
+        "kijun": 6.1669,
+        "cloud_top": 6.3194,
+        "cloud_bottom": 6.2974,
+        "cloud_position": "below",
+        "tk_relation": "bearish",
+        "volume_z": 1.5891,
+        "volume_regime": "high",
+        "support": 5.9679,
+        "resistance": 6.3462,
+        "support_distance": 0.0305,
+        "resistance_distance": 0.0319,
+        "sma_50": 6.1686,
+        "sma_200": 6.1751,
+        "ticker": "TURSG",
+        "as_of": "2026-09-10"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "detect_reversal_events",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "TURSG",
+        "event_type": "rsi_local_trough",
+        "as_of": "2026-09-10",
+        "start": "2024-07-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "rsi_local_trough",
+            "volume_high"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "shown_to_model": {
+        "ticker": "TURSG",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "rsi_local_trough",
+        "start": "2024-07-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 12,
+          "horizons": {
+            "1": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 4,
+              "n_failure": 8,
+              "success_rate_pct": 33.33,
+              "mean_strength_pct": 0.2,
+              "median_strength_pct": -0.48,
+              "mean_return_pct": 0.2,
+              "n_high_above_entry": 12
+            },
+            "3": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 6,
+              "n_failure": 6,
+              "success_rate_pct": 50.0,
+              "mean_strength_pct": -0.72,
+              "median_strength_pct": -0.23,
+              "mean_return_pct": -0.72,
+              "n_high_above_entry": 12
+            },
+            "5": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 5,
+              "n_failure": 7,
+              "success_rate_pct": 41.67,
+              "mean_strength_pct": -0.24,
+              "median_strength_pct": -0.5,
+              "mean_return_pct": -0.24,
+              "n_high_above_entry": 12
+            },
+            "10": {
+              "n_complete": 12,
+              "n_incomplete": 0,
+              "n_success": 5,
+              "n_failure": 7,
+              "success_rate_pct": 41.67,
+              "mean_strength_pct": -2.21,
+              "median_strength_pct": -1.67,
+              "mean_return_pct": -2.21,
+              "n_high_above_entry": 12
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 2,
+            "horizons": {
+              "1": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 1,
+                "n_failure": 1,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": -0.47,
+                "median_strength_pct": -0.47,
+                "mean_return_pct": -0.47,
+                "n_high_above_entry": 2
+              },
+              "3": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 2,
+                "success_rate_pct": 0.0,
+                "mean_strength_pct": -6.09,
+                "median_strength_pct": -6.09,
+                "mean_return_pct": -6.09,
+                "n_high_above_entry": 2
+              },
+              "5": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 2,
+                "success_rate_pct": 0.0,
+                "mean_strength_pct": -5.56,
+                "median_strength_pct": -5.56,
+                "mean_return_pct": -5.56,
+                "n_high_above_entry": 2
+              },
+              "10": {
+                "n_complete": 2,
+                "n_incomplete": 0,
+                "n_success": 1,
+                "n_failure": 1,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": -4.55,
+                "median_strength_pct": -4.55,
+                "mean_return_pct": -4.55,
+                "n_high_above_entry": 2
+              }
+            },
+            "conditions": [
+              "rsi_local_trough",
+              "volume_high"
+            ]
+          },
+          {
+            "n_events": 10,
+            "horizons": {
+              "1": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 6,
+                "success_rate_pct": 40.0,
+                "mean_strength_pct": 0.33,
+                "median_strength_pct": -0.48,
+                "mean_return_pct": 0.33,
+                "n_high_above_entry": 10
+              },
+              "3": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 4,
+                "success_rate_pct": 60.0,
+                "mean_strength_pct": -0.17,
+                "median_strength_pct": 0.97,
+                "mean_return_pct": -0.17,
+                "n_high_above_entry": 10
+              },
+              "5": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 5,
+                "n_failure": 5,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": 0.22,
+                "median_strength_pct": 0.9,
+                "mean_return_pct": 0.22,
+                "n_high_above_entry": 10
+              },
+              "10": {
+                "n_complete": 10,
+                "n_incomplete": 0,
+                "n_success": 5,
+                "n_failure": 5,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": -0.91,
+                "median_strength_pct": 0.17,
+                "mean_return_pct": -0.91,
+                "n_high_above_entry": 10
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          }
+        ],
+        "incomplete_event_dates": [],
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:rsi_local_trough+volume_high"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "TURSG",
+        "as_of": "2026-09-10",
+        "analysis_id": "6e728e96e652"
+      },
+      "shown_to_model": {
+        "status": "PASS_WITH_WARNINGS",
+        "hard_blocks": [],
+        "warnings": [
+          {
+            "code": "FEW_HISTORICAL_EVENTS",
+            "severity": "soft",
+            "detail": "12 comparable events"
+          }
+        ],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [
+    {
+      "kind": "quality_check_skipped_by_model",
+      "detail": "TURSG"
+    }
+  ],
+  "quality_gate": "PASS_WITH_WARNINGS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok",
+    "model bazı hisseler için veri kalitesi kontrolünü atladı; harness ekledi",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS:rsi_local_trough+volume_high",
+    "[E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS",
+    "[E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "RSI dibi sinyali TURSG hissesinde 01.07.2024 – 10.09.2026 arası incelenmiştir. RSI dibi sinyali, RSI değerinin yerel bir minimuma ulaşması anlamına gelir. Ancak, bu sinyal, Supertrend ve Ichimoku bulutu gibi diğer teknik indikatörlerle birlikte incelenmiştir. Koşullar, RSI dibi / Supertrend düşüş yönündeyken karşılanmıştır.\n\nAraç çıktıları, RSI dibi sinyallerinin 1, 3, 5 ve 10 günlük ileri getirilerinde incelenmesi için kullanılmıştır. Toplam 12 tane RSI dibi sinyali tespit edilmiştir. Ancak, bu olayların ileri getirileri tamamlanmamış olabilir, çünkü 5 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu nedenle, bu olayların tamamlanmamış ileri getiri penceresi olarak kabul edilir.\n\n1 günlük ileri getiri penceresinde, 12 tane sinyalden 4 tanesi başarıya ulaşmıştır (success_rate_pct: 33.33%). 3 günlük ileri getiri penceresinde, 6 tane sinyalden 6 tanesi başarıya ulaşmıştır (success_rate_pct: 50.0%). 5 günlük ileri getiri penceresinde, 5 tane sinyalden 5 tanesi başarıya ulaşmıştır (success_rate_pct: 41.67%). 10 günlük ileri getiri penceresinde, 5 tane sinyalden 5 tanesi başarıya ulaşmıştır (success_rate_pct: 41.67%).\n\nBununla birlikte, küçük örneklem uyarısı bulunmaktadır. [E3] ve [E4] araç çıktıları, FEW_EVENTS ve FEW_HISTORICAL_EVENTS uyarısı verir. Bu, olay sayısının az olduğu ve veri kalitesinin düşük olduğu anlamına gelir. Bu durum, analiz güvenilirliğini olumsuz etkileyebilir.\n\nKoşullar, RSI dibi / Supertrend düşüş yönündeyken karşılanmıştır, ancak küçük örneklem uyarısı nedeniyle bu sinyal, güvenilir bir al/sat önerisi olarak kabul edilemez. Bu durum, analiz güvenliği riski olarak kabul edilebilir.\n\nAnalitik durum: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.",
+  "analytical_state": "ANALYSIS_UNSAFE",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "ANALYSIS_UNSAFE",
+        "numbers_checked": 22,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E3",
+          "E4"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-25T13:35:28.091+00:00",
+    "finished_at": "2026-11-25T13:37:16.983+00:00"
+  }
+}

@@ -1,0 +1,515 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "0ccf0197a1f5",
+  "scenario": "technical_reversal",
+  "question": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "qwen2.5:7b-instruct-q4_K_M",
+    "backend": "ollama",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": null,
+    "adapter_sha256": null,
+    "fine_tuned": false,
+    "runtime": {
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "backend": "ollama",
+      "host": "http://127.0.0.1:11434",
+      "family": "qwen2",
+      "parameter_size": "7.6B",
+      "quantization": "Q4_K_M",
+      "modified_at": "2026-11-25T15:54:29.660503136+03:00",
+      "adapter": false
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "2e3176e"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: INVESTIGATE, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    },
+    {
+      "purpose": "answer_2",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: INVESTIGATE, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=0ccf0197a1f5) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: geçerli araç çıktısı yok; kanıt yetersiz\nİzin verilen analitik durumlar: INVESTIGATE, ANALYSIS_UNSAFE"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_2",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=0ccf0197a1f5) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: geçerli araç çıktısı yok; kanıt yetersiz\nİzin verilen analitik durumlar: INVESTIGATE, ANALYSIS_UNSAFE"
+        },
+        {
+          "role": "model",
+          "text": "Bu çıktı, TCELL adlı şirketin 1 Ocak 2025 ile 10 Eylül 2026 arasındaki dönem için KAMA çizgisini aşan olayları ve bu olayların 5 gün içindeki performansını incelemeyi amaçlıyor. Ancak, veri kalitesi kontrolü sonucunda hiçbir araç çıktıları bulunmadığı için, bu analiz için yeterli veri mevcut değil.\n\nKanıtlar:\n- [E1] ve [E2] veri kalitesi kontrolü sonuçları \"PASS\" olarak belirtilmiş, ancak bu araç çıktıları bulunmamaktadır. Bu, olayları ve performansı analiz etmek için gerekli olan verilerin eksik olduğunu gösterir.\n\nAnalitik durumu: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez."
+        },
+        {
+          "role": "user",
+          "text": "Yanıtın doğrulamadan geçemedi: son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz. Yalnız kanıtlardaki sayıları kullanarak ve kurallara uyarak yeniden yaz."
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır."
+        }
+      ],
+      "response": "{\"scenario\": \"technical_reversal\", \"calls\": [{\"name\": \"detect_reversal_events\", \"arguments\": {\"ticker\": \"TCELL\", \"event_type\": \"kama_cross_up\", \"as_of\": \"2026-09-10\", \"start\": \"2025-01-01\", \"end\": \"2026-09-10\", \"horizons\": [5], \"condition_sets\": [[[\"supertrend_bullish\", \"above_cloud\"], [\"supertrend_bearish\", \"below_cloud\"]]]}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-25T13:34:01.544+00:00",
+      "finished_at": "2026-11-25T13:34:19.172+00:00",
+      "latency_s": 17.628,
+      "input_tokens": 1611,
+      "output_tokens": 128,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: INVESTIGATE, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=0ccf0197a1f5) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: geçerli araç çıktısı yok; kanıt yetersiz\nİzin verilen analitik durumlar: INVESTIGATE, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "Bu çıktı, TCELL adlı şirketin 1 Ocak 2025 ile 10 Eylül 2026 arasındaki dönem için KAMA çizgisini aşan olayları ve bu olayların 5 gün içindeki performansını incelemeyi amaçlıyor. Ancak, veri kalitesi kontrolü sonucunda hiçbir araç çıktıları bulunmadığı için, bu analiz için yeterli veri mevcut değil.\n\nKanıtlar:\n- [E1] ve [E2] veri kalitesi kontrolü sonuçları \"PASS\" olarak belirtilmiş, ancak bu araç çıktıları bulunmamaktadır. Bu, olayları ve performansı analiz etmek için gerekli olan verilerin eksik olduğunu gösterir.\n\nAnalitik durumu: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-25T13:34:19.321+00:00",
+      "finished_at": "2026-11-25T13:34:51.144+00:00",
+      "latency_s": 31.824,
+      "input_tokens": 1129,
+      "output_tokens": 211,
+      "cached": false
+    },
+    {
+      "purpose": "answer_2",
+      "model": "qwen2.5:7b-instruct-q4_K_M",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: INVESTIGATE, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=0ccf0197a1f5) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: geçerli araç çıktısı yok; kanıt yetersiz\nİzin verilen analitik durumlar: INVESTIGATE, ANALYSIS_UNSAFE"
+        },
+        {
+          "role": "model",
+          "text": "Bu çıktı, TCELL adlı şirketin 1 Ocak 2025 ile 10 Eylül 2026 arasındaki dönem için KAMA çizgisini aşan olayları ve bu olayların 5 gün içindeki performansını incelemeyi amaçlıyor. Ancak, veri kalitesi kontrolü sonucunda hiçbir araç çıktıları bulunmadığı için, bu analiz için yeterli veri mevcut değil.\n\nKanıtlar:\n- [E1] ve [E2] veri kalitesi kontrolü sonuçları \"PASS\" olarak belirtilmiş, ancak bu araç çıktıları bulunmamaktadır. Bu, olayları ve performansı analiz etmek için gerekli olan verilerin eksik olduğunu gösterir.\n\nAnalitik durumu: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez."
+        },
+        {
+          "role": "user",
+          "text": "Yanıtın doğrulamadan geçemedi: son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz. Yalnız kanıtlardaki sayıları kullanarak ve kurallara uyarak yeniden yaz."
+        }
+      ],
+      "response": "Bu çıktı, TCELL adlı şirketin 1 Ocak 2025 ile 10 Eylül 2026 arasındaki dönem için KAMA çizgisini aşan olayları ve bu olayların 5 gün içindeki performansını incelemeyi amaçlıyor. Ancak, veri kalitesi kontrolü sonucunda hiçbir araç çıktıları bulunmadığı için, bu analiz için yeterli veri mevcut değil.\n\nKanıtlar:\n- [E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n- [E2] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=0ccf0197a1f5) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nBu çıktı, TCELL'de KAMA çizgisini aşan olayları ve bu olayların 5 gün içindeki performansını incelemeyi amaçlıyor. Ancak, araç çıktıları bulunmadığı için, bu analiz için yeterli veri mevcut değil.\n\nAnalitik durumu: ANALYSIS_UNSAFE\n\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-25T13:34:51.145+00:00",
+      "finished_at": "2026-11-25T13:35:28.044+00:00",
+      "latency_s": 36.898,
+      "input_tokens": 1407,
+      "output_tokens": 372,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0396
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 14.9768
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 12.8679
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0396
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 14.9768
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 12.8679
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "technical_reversal",
+    "calls": [
+      {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "TCELL",
+          "event_type": "kama_cross_up",
+          "as_of": "2026-09-10",
+          "start": "2025-01-01",
+          "end": "2026-09-10",
+          "horizons": [
+            5
+          ],
+          "condition_sets": [
+            [
+              [
+                "supertrend_bullish",
+                "above_cloud"
+              ],
+              [
+                "supertrend_bearish",
+                "below_cloud"
+              ]
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [
+    {
+      "attempt": "execution",
+      "call": {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "TCELL",
+          "event_type": "kama_cross_up",
+          "as_of": "2026-09-10",
+          "start": "2025-01-01",
+          "end": "2026-09-10",
+          "horizons": [
+            5
+          ],
+          "condition_sets": [
+            [
+              [
+                "supertrend_bullish",
+                "above_cloud"
+              ],
+              [
+                "supertrend_bearish",
+                "below_cloud"
+              ]
+            ]
+          ]
+        }
+      },
+      "reason": "unhashable type: 'list'"
+    }
+  ],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "harness",
+      "started_at": "2026-11-25T13:34:19.179+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:34:19.183+00:00",
+      "duration_s": 0.0043
+    },
+    {
+      "name": "detect_reversal_events",
+      "arguments": {
+        "ticker": "TCELL",
+        "event_type": "kama_cross_up",
+        "as_of": "2026-09-10",
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "horizons": [
+          5
+        ],
+        "condition_sets": [
+          [
+            [
+              "supertrend_bullish",
+              "above_cloud"
+            ],
+            [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          ]
+        ]
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-25T13:34:19.183+00:00",
+      "date_range": {
+        "as_of": "2026-09-10",
+        "start": "2025-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "error",
+      "error": "unhashable type: 'list'",
+      "finished_at": "2026-11-25T13:34:19.320+00:00",
+      "duration_s": 0.1371
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10",
+        "analysis_id": "0ccf0197a1f5"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-25T13:34:19.320+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-25T13:34:19.320+00:00",
+      "duration_s": 0.0001
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10",
+        "analysis_id": "0ccf0197a1f5"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [
+    {
+      "kind": "quality_check_skipped_by_model",
+      "detail": "TCELL"
+    }
+  ],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "geçerli araç çıktısı yok; kanıt yetersiz"
+  ],
+  "allowed_states": [
+    "INVESTIGATE",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[ŞABLON YANIT — model çıktısı değildir; neden: model yanıtı iki denemede doğrulanamadı]\nÇalıştırılan araçlar: [E1] check_data_quality, [E2] check_data_quality.\nHarness notları: geçerli araç çıktısı yok; kanıt yetersiz.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: INVESTIGATE",
+  "analytical_state": "INVESTIGATE",
+  "answer_source": "template_fallback",
+  "verification": {
+    "attempts": [
+      {
+        "valid": false,
+        "reasons": [
+          "son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz"
+        ],
+        "action": null,
+        "numbers_checked": 3,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      },
+      {
+        "valid": false,
+        "reasons": [
+          "son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz"
+        ],
+        "action": null,
+        "numbers_checked": 4,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": false
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-25T13:34:01.543+00:00",
+    "finished_at": "2026-11-25T13:35:28.047+00:00"
+  }
+}
