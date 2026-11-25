@@ -15,6 +15,12 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 DATA_FREEZE_DATE = date(2026, 10, 16)
 
+# Question-answering cut-off set by the instructor: the local model and its tools may not use
+# any price, statement, macro or news information published after this date. The data frozen
+# up to DATA_FREEZE_DATE is cut here at load time (bist_harness.cutoff).
+ANALYSIS_DATE = date(2026, 9, 10)
+QA_DATA_START = date(2024, 1, 1)
+
 # Research windows (inclusive). Hypotheses may only be discovered on TRAIN.
 PRICE_START = date(2020, 1, 2)
 TRAIN = (date(2020, 1, 2), date(2023, 12, 31))
@@ -75,6 +81,25 @@ def load_llm_config(env_file: Path | None = None) -> LLMConfig:
         thinking_level=os.getenv("GEMINI_THINKING_LEVEL", "low"),
         api_key=os.getenv("GEMINI_API_KEY") or None,
     )
+
+
+def analysis_date() -> date:
+    """ANALYSIS_DATE, or BIST_ANALYSIS_DATE (YYYY-MM-DD) if set; never after the freeze."""
+    raw = os.getenv("BIST_ANALYSIS_DATE")
+    if not raw:
+        return ANALYSIS_DATE
+    try:
+        day = date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ConfigError(f"BIST_ANALYSIS_DATE {raw!r} is not YYYY-MM-DD") from exc
+    return assert_not_after_freeze(day)
+
+
+def assert_not_after_analysis_date(day: date, cutoff: date | None = None) -> date:
+    cutoff = cutoff or analysis_date()
+    if day > cutoff:
+        raise ConfigError(f"{day} is after the analysis date {cutoff}")
+    return day
 
 
 def assert_not_after_freeze(day: date) -> date:
