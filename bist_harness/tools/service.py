@@ -99,6 +99,7 @@ class ToolContext:
     news: pd.DataFrame | None = None
     speech_claims: pd.DataFrame | None = None
     priority_tickers: list[str] | None = None
+    analysis_date: date | None = None  # hard cut-off (bist_harness.cutoff); None = freeze date
 
 
 class ToolService:
