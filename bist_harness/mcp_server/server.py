@@ -104,9 +104,15 @@ def build_server(service: ToolService) -> MCPServer:
                             as_of=as_of, start=start, end=end,
                             include_price_reaction=include_price_reaction)
 
-    @server.tool(description="FX, TCMB policy rate, Fed target and CPI known at as_of.")
-    def get_macro_context(as_of: str, analysis_id: str | None = None) -> dict[str, Any]:
-        return service.call("get_macro_context", analysis_id, as_of=as_of)
+    @server.tool(description="FX, TCMB policy rate, Fed target and CPI known at as_of; with "
+                 "start/end, the path of USD/TRY, EUR/TRY, policy rate (decisions), Fed and CPI "
+                 "over the period, and with `ticker` the stock's historical co-movement with "
+                 "USD/TRY (correlation, beta, up-day shares).")
+    def get_macro_context(as_of: str | None = None, start: str | None = None,
+                          end: str | None = None, ticker: str | None = None,
+                          analysis_id: str | None = None) -> dict[str, Any]:
+        return service.call("get_macro_context", analysis_id, as_of=as_of, start=start, end=end,
+                            ticker=ticker)
 
     @server.tool(description="Timestamped, legally accessible news/disclosure metadata.")
     def get_news_events(as_of: str, ticker: str | None = None, topic: str | None = None,

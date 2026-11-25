@@ -460,3 +460,104 @@ def fundamental_period_study(
             warnings.append("FEW_DISCLOSURES")
     out["warnings"] = warnings
     return out
+
+
+# ---------------------------------------------------------------------------- macro / FX
+def _series_asof(frame: pd.DataFrame, sessions: pd.DatetimeIndex) -> pd.Series:
+    """Daily series of the value known at each session close (publication-aligned)."""
+    s = frame.sort_values(["available_from", "obs_date"]).groupby("available_from")[
+        "value"].last()
+    return s.reindex(sessions.union(s.index)).ffill().reindex(sessions)
+
+
+def macro_period_summary(observations: dict[str, pd.DataFrame], sessions: pd.DatetimeIndex,
+                         start, end) -> dict:
+    """Values known at the first and last session of the period and the changes in between."""
+    sess = sessions[(sessions >= pd.Timestamp(start)) & (sessions <= pd.Timestamp(end))]
+    if len(sess) < 2:
+        raise ValueError("the period needs at least two sessions")
+    out = {"start_session": sess[0].date().isoformat(), "end_session": sess[-1].date().isoformat(),
+           "series": {}}
+    for name in ("usd_try", "eur_try", "policy_rate", "fed_upper"):
+        frame = observations.get(name)
+        if frame is None or frame.empty:
+            continue
+        s = _series_asof(frame, sess)
+        if s.notna().sum() == 0:
+            continue
+        a, b = s.dropna().iloc[0], s.dropna().iloc[-1]
+        entry = {"start_value": _num(a), "end_value": _num(b),
+                 "max": _num(s.max()), "min": _num(s.min())}
+        if name in ("usd_try", "eur_try"):
+            entry["pct_change"] = _num(b / a - 1)
+        else:
+            entry["change_points"] = _num(b - a)
+        out["series"][name] = entry
+    pol = observations.get("policy_rate")
+    if pol is not None and len(pol):
+        d = pol[(pol["available_from"] >= sess[0]) & (pol["available_from"] <= sess[-1])]
+        out["policy_rate_decisions"] = [
+            {"effective": r.obs_date.date().isoformat(), "rate": _num(r.value)}
+            for r in d.sort_values("obs_date").itertuples()]
+    cpi = observations.get("cpi_index")
+    if cpi is not None and len(cpi):
+        def yoy(at):
+            known = cpi[cpi["available_from"] <= at].set_index("obs_date")["value"]
+            if known.empty:
+                return None, None
+            last = known.index.max()
+            base = last - pd.DateOffset(months=12)
+            val = None if base not in known.index else (known[last] / known[base] - 1) * 100
+            return _num(val), last.strftime("%Y-%m")
+        y0, m0 = yoy(sess[0])
+        y1, m1 = yoy(sess[-1])
+        out["series"]["cpi_yoy_pct"] = {"start_value": y0, "start_month": m0,
+                                        "end_value": y1, "end_month": m1}
+    return out
+
+
+def fx_stock_relationship(stock_close: pd.Series, usd: pd.Series, bench_close: pd.Series,
+                          start, end) -> dict:
+    """Historical co-movement of a stock with USD/TRY over [start, end] (sessions).
+
+    Same-day daily returns, weekly (Friday-to-Friday) returns, and next-day returns after a
+    USD/TRY rise, so a claim like 'the lira weakens, therefore the exporter rises' can be
+    checked against what actually happened. Correlation is not causation.
+    """
+    df = pd.DataFrame({"stock": stock_close, "usd": usd, "xu100": bench_close}).loc[
+        pd.Timestamp(start):pd.Timestamp(end)].dropna()
+    if len(df) < 30:
+        raise ValueError("fewer than 30 common sessions in the period")
+    r = df.pct_change().dropna()
+    up, down = r["usd"] > 0, r["usd"] < 0
+    nxt = r["stock"].shift(-1)
+    weekly = df.resample("W-FRI").last().pct_change().dropna()
+    wup = weekly["usd"] > 0
+    beta = r["stock"].cov(r["usd"]) / r["usd"].var() if r["usd"].var() > 0 else None
+    out = {
+        "start_session": df.index[0].date().isoformat(),
+        "end_session": df.index[-1].date().isoformat(),
+        "n_days": int(len(r)),
+        "usd_try_pct_change": _num(df["usd"].iloc[-1] / df["usd"].iloc[0] - 1),
+        "stock_pct_change": _num(df["stock"].iloc[-1] / df["stock"].iloc[0] - 1),
+        "xu100_pct_change": _num(df["xu100"].iloc[-1] / df["xu100"].iloc[0] - 1),
+        "daily_correlation": _num(r["stock"].corr(r["usd"])),
+        "daily_beta_to_usd_try": _num(beta),
+        "n_usd_up_days": int(up.sum()),
+        "stock_mean_return_on_usd_up_days": _num(r.loc[up, "stock"].mean()),
+        "stock_mean_return_on_usd_down_days": _num(r.loc[down, "stock"].mean()),
+        "share_stock_up_on_usd_up_days": _num((r.loc[up, "stock"] > 0).mean()),
+        "n_usd_up_days_stock_fell": int((r.loc[up, "stock"] < 0).sum()),
+        "stock_mean_next_day_return_after_usd_up": _num(nxt[up].mean()),
+        "share_stock_up_next_day_after_usd_up": _num((nxt[up].dropna() > 0).mean()),
+        "n_weeks": int(len(weekly)),
+        "weekly_correlation": _num(weekly["stock"].corr(weekly["usd"])),
+        "n_usd_up_weeks": int(wup.sum()),
+        "share_stock_up_in_usd_up_weeks": _num((weekly.loc[wup, "stock"] > 0).mean())
+        if wup.any() else None,
+        "share_stock_beat_xu100_in_usd_up_weeks": _num(
+            (weekly.loc[wup, "stock"] > weekly.loc[wup, "xu100"]).mean()) if wup.any() else None,
+        "note": "historical co-movement only; it does not show that a USD/TRY rise causes or "
+                "guarantees a stock rise",
+    }
+    return out

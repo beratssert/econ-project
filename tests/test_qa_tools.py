@@ -151,3 +151,17 @@ def test_gate_reads_period_fundamentals(svc):
     svc.call("calculate_fundamental_change", aid, ticker="TUPRS", start="2024-01-01", end=CUT)
     gate = svc.call("check_data_quality", ticker="TUPRS", as_of=CUT, analysis_id=aid)
     assert gate["status"] != "HARD_BLOCK"
+
+
+def test_macro_period_mode_with_fx_relationship(svc):
+    out = svc.call("get_macro_context", start="2024-01-01", end=CUT, ticker="THYAO")
+    assert out["mode"] == "period" and out["end_session"] <= CUT
+    usd = out["series"]["usd_try"]
+    assert usd["pct_change"] == pytest.approx(usd["end_value"] / usd["start_value"] - 1,
+                                              abs=1e-5)
+    assert "policy_rate_decisions" in out
+    fx = out["fx_relationship"]
+    assert fx["ticker"] == "THYAO" and fx["n_days"] > 100 and "note" in fx
+    assert out["snapshot_at_end"]["as_of"] <= CUT
+    snap = svc.call("get_macro_context", as_of=CUT)
+    assert "values" in snap

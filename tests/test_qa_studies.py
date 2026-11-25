@@ -120,3 +120,20 @@ def test_expected_missing_quarters():
     missing = expected_missing_quarters(have, "2024-01-01", "2025-09-30")
     assert missing[:4] == ["2023Q4", "2024Q1", "2024Q2", "2024Q3"]
     assert "2024Q4" not in missing and "2025Q2" not in missing
+
+
+def test_fx_relationship_on_known_series():
+    from bist_harness.research.qa_studies import fx_stock_relationship
+
+    idx = pd.bdate_range("2024-01-01", periods=120)
+    rng = np.random.default_rng(3)
+    usd_r = rng.normal(0.001, 0.005, len(idx))
+    usd = pd.Series(30 * np.cumprod(1 + usd_r), index=idx)
+    stock = pd.Series(100 * np.cumprod(1 + 2 * usd_r), index=idx)  # beta 2, perfect corr
+    bench = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.01, len(idx))), index=idx)
+    out = fx_stock_relationship(stock, usd, bench, idx[0], idx[-1])
+    assert out["daily_correlation"] == pytest.approx(1.0, abs=1e-6)
+    assert out["daily_beta_to_usd_try"] == pytest.approx(2.0, abs=1e-6)
+    assert out["share_stock_up_on_usd_up_days"] == 1.0 and out["n_usd_up_days_stock_fell"] == 0
+    with pytest.raises(ValueError, match="30"):
+        fx_stock_relationship(stock, usd, bench, idx[0], idx[10])

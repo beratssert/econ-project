@@ -45,8 +45,11 @@ from bist_harness.research.calendar_patterns import daily_returns
 from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
 from bist_harness.research.qa_studies import (
+    _series_asof,
     catchup_backtest,
     fundamental_period_study,
+    fx_stock_relationship,
+    macro_period_summary,
     reversal_period_study,
     weekday_sequence_study,
 )
@@ -434,9 +437,31 @@ class ToolService:
                 "available_from": row["available_from"], "period_end": row["period_end"],
                 **{k: row.get(k) for k in CHANGE_FIELDS}}
 
-    def get_macro_context(self, as_of: str) -> dict:
-        return macro_context(as_of, self.ctx.macro_observations, self.ds.calendar.index,
-                             self.ctx.macro_config)
+    def get_macro_context(self, as_of: str | None = None, start: str | None = None,
+                          end: str | None = None, ticker: str | None = None) -> dict:
+        if start is None:
+            if as_of is None:
+                raise ToolError("as_of or start is required")
+            return macro_context(as_of, self.ctx.macro_observations, self.ds.calendar.index,
+                                 self.ctx.macro_config)
+        last = end or as_of or self.ds.calendar.index.max()
+        obs, sessions = self.ctx.macro_observations, self.ds.calendar.index
+        try:
+            out = {"mode": "period",
+                   **macro_period_summary(obs, sessions, start, last),
+                   "snapshot_at_end": macro_context(last, obs, sessions,
+                                                    self.ctx.macro_config)}
+            out["warnings"] = list(out["snapshot_at_end"].get("warnings", []))
+            if ticker is not None:
+                usd = obs.get("usd_try")
+                if usd is None or usd.empty:
+                    raise ToolError("USD/TRY series unavailable")
+                out["fx_relationship"] = {"ticker": ticker, **fx_stock_relationship(
+                    self._ticker(ticker)["adj_close"], _series_asof(usd, sessions),
+                    self.ds.benchmark["adj_close"], start, last)}
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return out
 
     # ------------------------------------------------------------------ context
     def get_news_events(self, as_of: str, ticker: str | None = None, topic: str | None = None,
