@@ -54,11 +54,14 @@ def build_server(service: ToolService) -> MCPServer:
         return service.call("find_support_resistance", analysis_id, ticker=ticker, as_of=as_of,
                             tolerance_atr=tolerance_atr)
 
-    @server.tool(description="Leave-one-out peer returns, lag score and rank for a ticker.")
-    def rank_sector_relative_strength(ticker: str, as_of: str, window: int = 20,
+    @server.tool(description="Leave-one-out peer returns, lag score and rank for a ticker; with "
+                 "`peers`, ranks an ad-hoc group against its median return over `window` "
+                 "sessions ending at as_of.")
+    def rank_sector_relative_strength(as_of: str, ticker: str | None = None, window: int = 20,
+                                      peers: list[str] | None = None,
                                       analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("rank_sector_relative_strength", analysis_id, ticker=ticker,
-                            as_of=as_of, window=window)
+                            as_of=as_of, window=window, peers=peers)
 
     @server.tool(description="Weekday return pattern with date-clustered significance.")
     def test_weekday_pattern(ticker: str, weekday: str, start: str, end: str,

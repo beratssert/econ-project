@@ -255,7 +255,64 @@ class ToolService:
             self._sector_wide = wide_sector_features(self.ds.sector_features())
         return self._sector_wide
 
-    def rank_sector_relative_strength(self, ticker: str, as_of: str, window: int = 20) -> dict:
+    def _session_pos(self, sessions: pd.DatetimeIndex, as_of) -> int:
+        pos = sessions.searchsorted(self._ts(as_of), side="right") - 1
+        if pos < 0:
+            raise ToolError(f"no data on or before {as_of}")
+        return int(pos)
+
+    def _rank_peer_group(self, peers: list[str], as_of: str, window: int,
+                         ticker: str | None) -> dict:
+        """Ad-hoc peer group: window return of each member vs the group median."""
+        members = list(dict.fromkeys([*(peers or []), *([ticker] if ticker else [])]))
+        if len(members) < 2:
+            raise ToolError("peers must name at least two tickers")
+        if window < 1:
+            raise ToolError("window must be positive")
+        rows, end_dates, start_dates = [], set(), set()
+        for t in members:
+            close = self._ticker(t)["adj_close"].dropna()
+            pos = self._session_pos(close.index, as_of)
+            if pos - window < 0:
+                raise ToolError(f"{t}: fewer than {window} sessions before {as_of}")
+            end_dates.add(close.index[pos])
+            start_dates.add(close.index[pos - window])
+            rows.append({"ticker": t, "ret": float(close.iloc[pos] / close.iloc[pos - window]
+                                                  - 1)})
+        df = pd.DataFrame(rows)
+        median = float(df["ret"].median())
+        df["gap_vs_group_median"] = df["ret"] - median
+        df["loo_median_ret"] = [float(df.loc[df["ticker"] != t, "ret"].median())
+                                for t in df["ticker"]]
+        df["gap_vs_loo_median"] = df["ret"] - df["loo_median_ret"]
+        bench = self.ds.benchmark["adj_close"].dropna()
+        bpos = self._session_pos(bench.index, as_of)
+        bench_ret = float(bench.iloc[bpos] / bench.iloc[bpos - window] - 1) \
+            if bpos - window >= 0 else None
+        df["rel_xu100"] = df["ret"] - bench_ret if bench_ret is not None else None
+        df = df.sort_values("gap_vs_group_median").reset_index(drop=True)
+        df["rank_from_bottom"] = range(1, len(df) + 1)
+        laggard = df.iloc[0]
+        warnings = []
+        if len(end_dates) > 1:
+            warnings.append("MEMBERS_END_ON_DIFFERENT_SESSIONS")
+        if len(df) < 4:
+            warnings.append("SMALL_PEER_GROUP")
+        return {"mode": "peer_group", "as_of": max(end_dates), "window": window,
+                "window_start": min(start_dates), "members": df.to_dict("records"),
+                "group_median_ret": median, "sector_strong": median > 0,
+                "xu100_ret": bench_ret, "most_lagging": laggard["ticker"],
+                "most_lagging_gap": float(laggard["gap_vs_group_median"]),
+                "warnings": warnings}
+
+    def rank_sector_relative_strength(self, ticker: str | None = None, as_of: str | None = None,
+                                      window: int = 20, peers: list[str] | None = None) -> dict:
+        if as_of is None:
+            raise ToolError("as_of is required")
+        if peers:
+            return self._rank_peer_group(peers, as_of, window, ticker)
+        if ticker is None:
+            raise ToolError("ticker or peers is required")
         wide = self._sector()
         t = self._ts(as_of)
         snap = wide[wide["date"] == wide.loc[wide["date"] <= t, "date"].max()]
