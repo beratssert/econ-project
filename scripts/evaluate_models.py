@@ -126,6 +126,12 @@ def main(argv=None) -> int:
                                     for s in args.sets.split(",")},
                          "reproducibility": reproducibility(groups), "rows": rows}
     OUT.mkdir(parents=True, exist_ok=True)
+    previous = OUT / "evaluation.json"
+    if previous.exists():  # keep the other model's results when evaluating one model
+        results = {**{k: v for k, v in json.loads(previous.read_text()).items()
+                      if k not in results}, **results}
+        results = {k: results[k] for k in ("base", "fine_tuned") if k in results} | {
+            k: v for k, v in results.items() if k not in ("base", "fine_tuned")}
     (OUT / "evaluation.json").write_text(json.dumps(results, ensure_ascii=False, indent=2,
                                                     default=str) + "\n")
     (OUT / "evaluation.md").write_text(markdown(results))
