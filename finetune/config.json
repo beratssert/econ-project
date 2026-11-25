@@ -1,0 +1,37 @@
+{
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "base_model_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+  "training_checkpoint": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
+  "training_checkpoint_note": "4-bit NF4 quantization of the same base weights, used only to fit QLoRA on a 16 GB T4; the LoRA adapter applies to the original base model.",
+  "method": "QLoRA (4-bit NF4 base, LoRA adapters in bf16/fp16), loss on assistant turns only",
+  "lora": {
+    "r": 16,
+    "alpha": 32,
+    "dropout": 0.0,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    "bias": "none"
+  },
+  "training": {
+    "max_seq_length": 6144,
+    "epochs": 2,
+    "per_device_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "learning_rate": 0.0002,
+    "lr_scheduler": "cosine",
+    "warmup_ratio": 0.03,
+    "weight_decay": 0.01,
+    "optimizer": "adamw_8bit",
+    "gradient_checkpointing": "unsloth",
+    "seed": 481,
+    "eval_steps": 50,
+    "save_steps": 50,
+    "logging_steps": 5
+  },
+  "data": {
+    "train": "data/train.jsonl",
+    "dev": "data/dev.jsonl",
+    "format": "chat messages (system, user, assistant); one record per model call (plan or answer)"
+  },
+  "hardware": "1x NVIDIA T4 16 GB (Kaggle or Colab)",
+  "output": "adapter/ (adapter_model.safetensors, adapter_config.json, tokenizer files)"
+}

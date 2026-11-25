@@ -13,3 +13,8 @@ data/cache/
 *.egg-info/
 
 HANDOFF.md
+
+# fine-tuning artefacts that are not delivered
+finetune/bist_finetune_bundle.zip
+finetune/checkpoints/
+finetune/adapter_smoke/
