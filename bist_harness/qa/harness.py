@@ -88,6 +88,7 @@ class QARun:
     answer_source: str | None = None
     verification: dict = field(default_factory=dict)
     retrieval: list[dict] = field(default_factory=list)
+    human_review: dict = field(default_factory=dict)
     finished_at: str | None = None
 
 
@@ -289,6 +290,66 @@ class QAHarness:
         self._machines[run.analysis_id] = sm
         return run
 
+    # ------------------------------------------------------------------ answer
+    def _answer(self, run: QARun) -> None:
+        from bist_harness.qa.guard import allowed_actions
+        from bist_harness.qa.prompts import ANSWER_RETRY, ANSWER_USER, answer_system
+
+        run.allowed_actions, run.notes = allowed_actions(run)
+        if run.aborted:
+            run.answer, run.action = template_answer(run, "kalite kapısı HARD_BLOCK")
+            run.answer_source = "harness_abort"
+            return
+        if self.llm is None:
+            run.answer, run.action = template_answer(run, "model yok")
+            run.answer_source = "template_fallback"
+            return
+        system = answer_system(run.allowed_actions, self.context_for(run.question, "answer", run))
+        user = ANSWER_USER.format(question=run.question, analysis_date=self.analysis_date,
+                                  evidence=evidence_block(run.evidence) or "(yok)",
+                                  notes="; ".join(run.notes) or "yok",
+                                  allowed=", ".join(run.allowed_actions))
+        messages = [Message(role="user", text=user)]
+        attempts = []
+        for attempt in range(2):
+            text = self._llm(run, f"answer_{attempt + 1}", system, messages).strip()
+            check = verify_answer(text, run)
+            attempts.append(check)
+            if check["valid"]:
+                run.answer, run.action, run.answer_source = text, check["action"], "model"
+                run.verification = {"attempts": attempts, "final_valid": True}
+                return
+            messages += [Message(role="model", text=text),
+                         Message(role="user", text=ANSWER_RETRY.format(
+                             reasons="; ".join(check["reasons"])))]
+        run.answer, run.action = template_answer(run, "model yanıtı iki denemede doğrulanamadı")
+        run.answer_source = "template_fallback"
+        run.verification = {"attempts": attempts, "final_valid": False}
+
+
+    def ask(self, question: str, reviewer=None) -> QARun:
+        """Full run: plan, tools, evidence, verified answer, human review, close."""
+        run = self.plan_and_execute(question)
+        sm = self._machines.pop(run.analysis_id)
+        self._answer(run)
+        if not run.aborted:
+            sm.advance(State.GENERATE_EXPLANATION)
+            sm.advance(State.HUMAN_REVIEW)
+            if reviewer is not None:
+                decision, reason = reviewer(run)
+                run.human_review = {"decision": decision, "reason": reason}
+            else:
+                run.human_review = {"decision": "PENDING",
+                                                "reason": "awaiting human reviewer"}
+        else:
+            run.human_review = {"decision": "NOT_APPLICABLE",
+                                            "reason": "analysis aborted"}
+        sm.advance(State.LOG_AND_CLOSE)
+        run.workflow = sm.trace()
+        run.violations += [{"kind": v["kind"], "detail": v["detail"]} for v in sm.violations]
+        run.finished_at = now_iso()
+        return run
+
 
 GATE_ORDER = ["PASS", "PASS_WITH_WARNINGS", "INVESTIGATE", "ANALYSIS_UNSAFE", "HARD_BLOCK"]
 
@@ -310,3 +371,55 @@ def evidence_numbers(items: list[EvidenceItem]) -> list[float]:
     return nums
 
 
+
+
+# ---------------------------------------------------------------------- answer and verification
+def _text_numbers(*texts: str) -> list[float]:
+    from bist_harness.evidence.citation import extract_numbers
+
+    out: list[float] = []
+    for t in texts:
+        mentions, ratios = extract_numbers(t or "")
+        out += [m.value for m in mentions] + [float(x) for r in ratios for x in r]
+    return out
+
+
+def verify_answer(text: str, run: QARun) -> dict:
+    """Numbers only from tool outputs (or the question/harness notes), valid evidence ids, no
+    advice or certainty language, and a final state from the allowed set."""
+    from bist_harness.evidence.citation import verify_explanation
+    from bist_harness.qa.rules import advice_in_answer
+    from bist_harness.qa.schemas import parse_action
+
+    check = verify_explanation(text, evidence_numbers(run.evidence),
+                               {e.id for e in run.evidence}, require_citation=True,
+                               allowed_numbers=_text_numbers(run.question, *run.notes))
+    reasons = [r for r in check.reasons if not r.startswith("forward-looking")]
+    advice = advice_in_answer(text)
+    if advice:
+        reasons.append("tavsiye/kesinlik dili: " + ", ".join(advice))
+    action = parse_action(text)
+    if action is None:
+        reasons.append("son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz")
+    elif action not in run.allowed_actions:
+        reasons.append(f"{action} izin verilen durumlar arasında değil: "
+                       + ", ".join(run.allowed_actions))
+    return {"valid": not reasons, "reasons": reasons, "action": action,
+            "numbers_checked": len(check.numbers),
+            "unsupported_numbers": [m.raw for m in check.unsupported],
+            "cited_ids": sorted(check.cited_ids), "unknown_ids": sorted(check.unknown_ids),
+            "advice_hits": advice}
+
+
+def template_answer(run: QARun, reason: str) -> tuple[str, str]:
+    """Clearly labelled fallback used only when the model cannot produce a verified answer."""
+    from bist_harness.qa.prompts import DISCLAIMER_TR
+
+    action = "INVESTIGATE" if "INVESTIGATE" in run.allowed_actions else "ANALYSIS_UNSAFE"
+    lines = [f"[ŞABLON YANIT — model çıktısı değildir; neden: {reason}]",
+             "Çalıştırılan araçlar: " + (", ".join(f"[{e.id}] {e.tool}" for e in run.evidence)
+                                         or "yok") + "."]
+    if run.notes:
+        lines.append("Harness notları: " + "; ".join(run.notes) + ".")
+    lines += [DISCLAIMER_TR, f"Analitik durum: {action}"]
+    return "\n".join(lines), action

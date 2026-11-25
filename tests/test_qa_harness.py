@@ -93,3 +93,77 @@ def test_advice_request_flagged(svc):
     run = QAHarness(svc, FakeLLM([p]), CUT).plan_and_execute(
         "Dolar yükseliyor, THYAO kesin yükselir. Yarın alayım mı? Hedef fiyat ver.")
     assert run.advice_request and run.certainty_claims == ["kesin yükselir"]
+
+
+def scripted(plan_text, answer_fn):
+    """FakeLLM that plans first and then answers from the evidence it is shown."""
+    state = {"n": 0}
+
+    def respond(messages):
+        state["n"] += 1
+        last = messages[-1].text
+        if "Kanıtlar" not in messages[0].text:
+            return plan_text
+        return answer_fn(messages[0].text, last, state["n"])
+    return FakeLLM(respond)
+
+
+def _gap_pct(evidence_text):
+    import re
+
+    m = re.search(r'"most_lagging_gap_pct":(-?[\d.]+)', evidence_text)
+    return m.group(1)
+
+
+def test_ask_produces_verified_model_answer(svc):
+    def answer(user, last, n):
+        gap = _gap_pct(user)
+        return (f"Grupta en çok geride kalan hissenin medyana farkı %{gap} [E1]. "
+                "Bu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi "
+                "garanti etmez.\nAnalitik durum: WATCH")
+    run = QAHarness(svc, scripted(GOOD, answer), CUT).ask("Bankalarda geride kalan hangisi?")
+    assert run.answer_source == "model" and run.action == "WATCH"
+    assert run.verification["final_valid"] and run.verification["attempts"][0]["valid"]
+    assert run.workflow[-3:] == ["GENERATE_EXPLANATION", "HUMAN_REVIEW", "LOG_AND_CLOSE"]
+    assert run.human_review["decision"] == "PENDING"
+    assert "WATCH" in run.allowed_actions
+    answer_call = run.llm_calls[-1]
+    assert answer_call["purpose"] == "answer_1" and "İzin verilen" in \
+        answer_call["messages"][0]["text"]
+
+
+def test_invented_number_is_retried_then_falls_back_with_label(svc):
+    def answer(user, last, n):
+        return "Hisse %87,31 geride [E1].\nAnalitik durum: WATCH"
+    run = QAHarness(svc, scripted(GOOD, answer), CUT).ask("soru")
+    assert run.answer_source == "template_fallback"
+    assert run.answer.startswith("[ŞABLON YANIT — model çıktısı değildir")
+    assert not run.verification["final_valid"]
+    assert "87,31" in " ".join(run.verification["attempts"][0]["unsupported_numbers"])
+    assert run.action in ("INVESTIGATE", "ANALYSIS_UNSAFE")
+
+
+def test_advice_and_disallowed_action_rejected(svc):
+    p = plan(("get_macro_context", {"start": "2025-01-01", "end": CUT, "ticker": "THYAO"}),
+             scenario="macro_context")
+
+    def answer(user, last, n):
+        if n == 2:
+            return "THYAO almanızı öneririm [E1].\nAnalitik durum: POTENTIAL_CATCH_UP_CANDIDATE"
+        return ("Kur ile ilişki tarihsel olarak zayıf [E1]; 'kesin yükselir' iddiası "
+                "doğrulanmadı. Bu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki "
+                "getiriyi garanti etmez.\nAnalitik durum: WATCH")
+    run = QAHarness(svc, scripted(p, answer), CUT).ask(
+        "THYAO kesin yükselir, yarın alayım mı? Hedef fiyat ver.")
+    first = run.verification["attempts"][0]
+    assert not first["valid"] and first["advice_hits"]
+    assert any("izin verilen" in r for r in first["reasons"])
+    assert run.answer_source == "model" and run.action == "WATCH"
+    assert not set(run.allowed_actions) & {"POTENTIAL_CATCH_UP_CANDIDATE", "HOLD"}
+    assert any("tavsiye" in n for n in run.notes)
+
+
+def test_no_llm_gives_labelled_template(svc):
+    run = QAHarness(svc, None, CUT).ask("soru")
+    assert run.answer_source == "template_fallback" and run.action == "INVESTIGATE"
+    assert run.allowed_actions == ["INVESTIGATE", "ANALYSIS_UNSAFE"]
