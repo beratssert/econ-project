@@ -497,7 +497,7 @@ def macro_period_summary(observations: dict[str, pd.DataFrame], sessions: pd.Dat
     if pol is not None and len(pol):
         d = pol[(pol["available_from"] >= sess[0]) & (pol["available_from"] <= sess[-1])]
         out["policy_rate_decisions"] = [
-            {"effective": r.obs_date.date().isoformat(), "rate": _num(r.value)}
+            {"effective": r.obs_date.date().isoformat(), "policy_rate": _num(r.value)}
             for r in d.sort_values("obs_date").itertuples()]
     cpi = observations.get("cpi_index")
     if cpi is not None and len(cpi):
