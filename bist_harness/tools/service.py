@@ -44,7 +44,11 @@ from bist_harness.quality.gate import FundamentalUse, GateInput, check_data_qual
 from bist_harness.research.calendar_patterns import daily_returns
 from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
-from bist_harness.research.qa_studies import catchup_backtest, weekday_sequence_study
+from bist_harness.research.qa_studies import (
+    catchup_backtest,
+    reversal_period_study,
+    weekday_sequence_study,
+)
 
 SNAPSHOT_COLUMNS = [
     "close", "rsi", "macd", "macd_signal", "macd_hist", "bb_mid", "bb_upper", "bb_lower",
@@ -219,9 +223,30 @@ class ToolService:
         return self._events[ticker]
 
     def detect_reversal_events(self, ticker: str, event_type: str, as_of: str,
-                               horizon: int = 5) -> dict:
+                               horizon: int = 5, start: str | None = None,
+                               end: str | None = None, horizons: list[int] | None = None,
+                               condition_sets: list[list[str]] | None = None) -> dict:
         if event_type not in EVENT_DIRECTION:
             raise ToolError(f"unknown event type {event_type}")
+        if start is not None:
+            ev = self._ticker_events(ticker)
+            sessions = self._ticker(ticker).index
+            pos_asof = self._session_pos(sessions, as_of)
+            hz = tuple(sorted(set(horizons or (1, 3, 5, 10))))
+            if any(h not in (1, 3, 5, 10) for h in hz):
+                raise ToolError("horizons must be among 1, 3, 5, 10")
+            # point in time: outcomes whose window ends after as_of are unknown
+            ev = ev.copy()
+            for h in hz:
+                late = ev["bar"] + h > pos_asof
+                ev.loc[late, [f"strength_{h}d", f"fwd_ret_{h}d", f"mfe_{h}d"]] = np.nan
+            try:
+                last = min(self._ts(end or as_of), sessions[pos_asof])
+                out = reversal_period_study(ev, event_type, start, last, hz, condition_sets)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            return {"ticker": ticker, "mode": "period", "as_of": sessions[pos_asof],
+                    "direction": EVENT_DIRECTION[event_type], **out}
         ev = self._ticker_events(ticker)
         ev = ev[ev["event_type"] == event_type]
         sessions = self._ticker(ticker).index

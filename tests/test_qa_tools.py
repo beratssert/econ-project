@@ -80,3 +80,34 @@ def test_weekday_sequence_tool(svc):
     with pytest.raises(ToolError, match="after the condition"):
         svc.call("test_weekday_pattern", ticker="THYAO", start="2024-01-01", end=CUT,
                  condition_days=["Fri"], outcome_days=["Mon"])
+
+
+def test_reversal_period_mode(svc):
+    out = svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
+                   as_of=CUT, start="2024-01-01", end=CUT,
+                   condition_sets=[["rsi_local_trough", "volume_high"],
+                                   ["supertrend_bearish", "below_cloud"]])
+    assert out["mode"] == "period" and out["horizons_sessions"] == [1, 3, 5, 10]
+    allv = out["all_events"]
+    for st in allv["horizons"].values():
+        assert st["n_complete"] + st["n_incomplete"] == allv["n_events"]
+        assert st["n_success"] + st["n_failure"] == st["n_complete"]
+    for cs in out["condition_sets"]:
+        assert cs["n_events"] <= allv["n_events"] and cs["definitions"]
+    ev = svc._ticker_events("THYAO")
+    manual = ev[(ev.event_type == "bb_lower_touch") & (ev.date >= "2024-01-01")]
+    assert allv["n_events"] == len(manual)
+
+
+def test_reversal_period_is_point_in_time(svc):
+    early = svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
+                     as_of="2025-06-30", start="2024-01-01")
+    assert early["end"] <= "2025-06-30"
+    for st in early["all_events"]["horizons"].values():
+        assert st["n_complete"] + st["n_incomplete"] == early["all_events"]["n_events"]
+    with pytest.raises(ToolError, match="unknown conditions"):
+        svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
+                 as_of=CUT, start="2024-01-01", condition_sets=[["moon_phase"]])
+    with pytest.raises(ToolError, match="horizons"):
+        svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
+                 as_of=CUT, start="2024-01-01", horizons=[7])

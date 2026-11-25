@@ -42,11 +42,19 @@ def build_server(service: ToolService) -> MCPServer:
                              analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("calculate_indicators", analysis_id, ticker=ticker, as_of=as_of)
 
-    @server.tool(description="Historical statistics of one technical event type up to as_of.")
+    @server.tool(description="Historical statistics of one technical event type up to as_of; "
+                 "with start/end, counts the events in that period with success/failure and "
+                 "strength over `horizons` (1/3/5/10) for all events and for each set of "
+                 "combined conditions (e.g. [['rsi_local_trough','volume_high'], "
+                 "['supertrend_bearish','below_cloud']]).")
     def detect_reversal_events(ticker: str, event_type: EventType, as_of: str, horizon: int = 5,
+                               start: str | None = None, end: str | None = None,
+                               horizons: list[int] | None = None,
+                               condition_sets: list[list[str]] | None = None,
                                analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("detect_reversal_events", analysis_id, ticker=ticker,
-                            event_type=event_type, as_of=as_of, horizon=horizon)
+                            event_type=event_type, as_of=as_of, horizon=horizon, start=start,
+                            end=end, horizons=horizons, condition_sets=condition_sets)
 
     @server.tool(description="Support/resistance zones from confirmed pivots.")
     def find_support_resistance(ticker: str, as_of: str, tolerance_atr: float = 0.5,

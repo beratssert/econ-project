@@ -259,3 +259,80 @@ def _sequence_verdict(out: dict) -> str:
     if oos_d is not None and np.sign(oos_d) == np.sign(is_d) and oos_sig:
         return "PERSISTS_OUT_OF_SAMPLE"
     return "DID_NOT_PERSIST_OUT_OF_SAMPLE"
+
+
+# ---------------------------------------------------------------------------- reversal events
+CONDITION_DEFINITIONS = {
+    "rsi_local_trough": "RSI(14) at or below 35 on the event day (RSI low zone)",
+    "rsi_local_low": "RSI(14) at or below 35 on the event day",
+    "volume_high": "volume regime high (volume z-score above its threshold)",
+    "kama_flattening": "KAMA slope state flattening",
+    "supertrend_bearish": "Supertrend direction bearish",
+    "supertrend_bullish": "Supertrend direction bullish",
+    "below_cloud": "close below the Ichimoku cloud",
+    "above_cloud": "close above the Ichimoku cloud",
+    "uptrend": "Supertrend direction bullish",
+}
+
+
+def _event_stats(ev: pd.DataFrame, horizons: tuple[int, ...]) -> dict:
+    out = {"n_events": int(len(ev)), "horizons": {}}
+    for h in horizons:
+        s = ev[f"strength_{h}d"]
+        done = s.dropna()
+        raw = ev.loc[done.index, f"fwd_ret_{h}d"]
+        rose = ev.loc[done.index, f"mfe_{h}d"] > 0 if f"mfe_{h}d" in ev else None
+        out["horizons"][str(h)] = {
+            "n_complete": int(len(done)), "n_incomplete": int(s.isna().sum()),
+            "n_success": int((done > 0).sum()), "n_failure": int((done <= 0).sum()),
+            "success_rate": _num((done > 0).mean()) if len(done) else None,
+            "mean_strength": _num(done.mean()) if len(done) else None,
+            "median_strength": _num(done.median()) if len(done) else None,
+            "mean_return": _num(raw.mean()) if len(done) else None,
+            "n_high_above_entry": int(rose.sum()) if rose is not None else None,
+        }
+    return out
+
+
+def reversal_period_study(events: pd.DataFrame, event_type: str, start, end,
+                          horizons: tuple[int, ...] = (1, 3, 5, 10),
+                          condition_sets: list[list[str]] | None = None) -> dict:
+    """Events of one type dated in [start, end]: counts, success/failure and strength per
+    horizon, for all events and for each set of combined conditions.
+
+    Strength is the direction-adjusted close-to-close return; success means strength > 0
+    (for a lower-band touch: the close h sessions later is above the event close). Events whose
+    window is not complete at the data cut-off are counted but excluded from the statistics.
+    """
+    from bist_harness.research.reversal_study import condition_mask
+
+    for conds in condition_sets or []:
+        unknown = [c for c in conds if c not in CONDITION_DEFINITIONS]
+        if unknown:
+            raise ValueError(f"unknown conditions {unknown}; use {sorted(CONDITION_DEFINITIONS)}")
+    ev = events[(events["event_type"] == event_type)
+                & (events["date"] >= pd.Timestamp(start))
+                & (events["date"] <= pd.Timestamp(end))].reset_index(drop=True)
+    out = {"event_type": event_type, "start": pd.Timestamp(start).date().isoformat(),
+           "end": pd.Timestamp(end).date().isoformat(), "horizons_sessions": list(horizons),
+           "all_events": _event_stats(ev, horizons), "condition_sets": []}
+    longest = f"strength_{max(horizons)}d"
+    incomplete = ev[ev[longest].isna()] if len(ev) else ev
+    out["incomplete_event_dates"] = [d.date().isoformat() for d in incomplete["date"]]
+    out["success_definition"] = ("direction-adjusted close-to-close return after h sessions "
+                                 "is positive")
+    warnings = []
+    if out["all_events"]["n_events"] < MIN_EVENTS:
+        warnings.append("FEW_EVENTS")
+    for conds in condition_sets or []:
+        mask = condition_mask(ev, list(conds)) if len(ev) else pd.Series(dtype=bool)
+        stats = _event_stats(ev[mask] if len(ev) else ev, horizons)
+        stats["conditions"] = list(conds)
+        stats["definitions"] = {c: CONDITION_DEFINITIONS[c] for c in conds}
+        out["condition_sets"].append(stats)
+        if stats["n_events"] < 10:
+            warnings.append(f"FEW_EVENTS:{'+'.join(conds)}")
+    if len(incomplete):
+        warnings.append("INCOMPLETE_FORWARD_WINDOWS_EXCLUDED")
+    out["warnings"] = warnings
+    return out
