@@ -36,7 +36,7 @@ from bist_harness.qa.schemas import (
 from bist_harness.settings import PRICE_START, QA_DATA_START
 from bist_harness.tools.service import DATE_ARGS, ToolError, ToolService
 
-MAX_CALLS = 8
+MAX_CALLS = 16
 PLANNABLE = tuple(t for t in ToolService.TOOL_NAMES if t != "build_evidence_bundle")
 STATE_OF_TOOL = {
     "check_data_quality": State.CHECK_DATA_QUALITY,
