@@ -26,6 +26,11 @@ backtests verify, evidence is logged and a human makes the final decision.*
 | MCP server (15 tools) and stateful harness (17 states + ABORTED) | `bist_harness/mcp_server/`, `bist_harness/harness/` |
 | Agents (orchestrator + 5 specialists), memory, decision log, replay | `bist_harness/agents/`, `bist_harness/memory/` |
 | Harness experiments A–E | `bist_harness/experiments/` |
+| **Local fine-tuned LLM**: question answering (plan → tools → evidence → verified answer), Turkish safety rules, action guard, traces | `bist_harness/qa/`, `bist_harness/llm/local.py` |
+| Retrieval knowledge base (rules, methods, sector maps; no numbers) | `rag/knowledge_base.json`, `bist_harness/rag/` |
+| Fine-tuning data, QLoRA config, training notebook, LoRA adapter | `finetune/` |
+| Five announcement questions: full traces | `traces/` |
+| Submission manifest (code, adapter SHA-256, training data, RAG, traces) | `submission.json` |
 
 ## Setup
 
@@ -67,6 +72,44 @@ brew install poppler               # optional: pdftotext for the KAP PDF audit
 .venv/bin/python scripts/build_notebooks.py
 .venv/bin/python scripts/build_data_dictionary.py
 ```
+
+## Local LLM (final test setup)
+
+The final system answers questions with a **local** fine-tuned model; no cloud model is called
+on the question-answering path. Data are cut at the analysis date **2026-09-10** (data period
+2024-01-01 – 2026-09-10); any tool date after it is rejected. The older Gemini-based harness
+experiments are kept as an earlier stage and are not part of the final system.
+
+```bash
+# one-time setup (macOS, Apple Silicon; ~5 GB)
+brew install ollama && brew services start ollama
+ollama pull qwen2.5:7b-instruct-q4_K_M                 # base model (Qwen2.5-7B-Instruct, Q4_K_M)
+# adapter: unzip bist_adapter.zip into finetune/adapter/ (adapter_model.safetensors)
+git clone --depth 1 https://github.com/ggml-org/llama.cpp ~/llama.cpp
+.venv/bin/pip install -r ~/llama.cpp/requirements/requirements-convert_lora_to_gguf.txt
+.venv/bin/python scripts/build_ollama_model.py         # adapter -> GGUF LoRA -> ollama model bist-qa
+
+# ask (offline; prints the answer, saves the full trace under traces/live/)
+.venv/bin/python scripts/ask.py "THYAO'da 01.01.2024 – 31.12.2025 döneminde ... örüntüsü var mı?"
+.venv/bin/python scripts/ask.py --base-only "..."     # same question, base model without adapter
+
+.venv/bin/python scripts/run_traces.py                 # the five announcement questions -> traces/
+.venv/bin/python scripts/evaluate_models.py            # base vs fine-tuned -> reports/local_llm/
+.venv/bin/python scripts/build_submission.py && .venv/bin/python scripts/verify_submission.py
+```
+
+Fine-tuning data and training (GPU, Kaggle or Colab T4):
+
+```bash
+.venv/bin/python scripts/build_rag.py                  # rag/knowledge_base.json
+.venv/bin/python scripts/build_finetune_data.py        # finetune/data/*.jsonl + data_card.json
+.venv/bin/python scripts/make_training_bundle.py       # finetune/bist_finetune_bundle.zip
+# upload the zip, open finetune/train_qlora.ipynb on Kaggle (GPU T4), Run all,
+# download bist_adapter.zip and unzip it into finetune/adapter/
+```
+
+Optional Hugging Face backend (base model from the local cache + adapter directly):
+`pip install -r requirements-local.txt`, then `scripts/ask.py --backend hf`.
 
 ## Reports
 
