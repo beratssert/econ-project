@@ -85,16 +85,24 @@ def build_server(service: ToolService) -> MCPServer:
                             condition_sign=condition_sign, outcome_days=outcome_days,
                             outcome_sign=outcome_sign, oos_start=oos_start, oos_end=oos_end)
 
-    @server.tool(description="Point-in-time financial metrics of the latest public report.")
-    def get_fundamental_metrics(ticker: str, as_of: str,
+    @server.tool(description="Point-in-time financial metrics of the latest public report; "
+                 "with start/end, every report made public (KAP) in that period.")
+    def get_fundamental_metrics(ticker: str, as_of: str | None = None, start: str | None = None,
+                                end: str | None = None,
                                 analysis_id: str | None = None) -> dict[str, Any]:
-        return service.call("get_fundamental_metrics", analysis_id, ticker=ticker, as_of=as_of)
+        return service.call("get_fundamental_metrics", analysis_id, ticker=ticker, as_of=as_of,
+                            start=start, end=end)
 
-    @server.tool(description="YTD/QoQ fundamental changes of the latest public report.")
-    def calculate_fundamental_change(ticker: str, as_of: str,
+    @server.tool(description="YTD/QoQ fundamental changes of the latest public report; with "
+                 "start/end, per-report EBITDA margin and net debt/EBITDA changes plus 1/5/20-"
+                 "session returns after each KAP disclosure versus XU100 and the sector basket.")
+    def calculate_fundamental_change(ticker: str, as_of: str | None = None,
+                                     start: str | None = None, end: str | None = None,
+                                     include_price_reaction: bool = True,
                                      analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("calculate_fundamental_change", analysis_id, ticker=ticker,
-                            as_of=as_of)
+                            as_of=as_of, start=start, end=end,
+                            include_price_reaction=include_price_reaction)
 
     @server.tool(description="FX, TCMB policy rate, Fed target and CPI known at as_of.")
     def get_macro_context(as_of: str, analysis_id: str | None = None) -> dict[str, Any]:

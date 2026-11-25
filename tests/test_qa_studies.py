@@ -111,3 +111,12 @@ def test_no_pattern_is_not_significant():
     out = weekday_sequence_study(r, cal, ["Mon", "Tue", "Wed"], "down", ["Thu", "Fri"], "up",
                                  ("2024-01-01", "2026-12-31"))
     assert out["verdict"] in ("NOT_SIGNIFICANT_IN_SAMPLE", "INSUFFICIENT_DATA")
+
+
+def test_expected_missing_quarters():
+    from bist_harness.research.qa_studies import expected_missing_quarters
+
+    have = ["2024Q4", "2025Q1", "2025Q2"]
+    missing = expected_missing_quarters(have, "2024-01-01", "2025-09-30")
+    assert missing[:4] == ["2023Q4", "2024Q1", "2024Q2", "2024Q3"]
+    assert "2024Q4" not in missing and "2025Q2" not in missing

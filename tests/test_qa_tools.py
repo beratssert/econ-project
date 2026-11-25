@@ -111,3 +111,43 @@ def test_reversal_period_is_point_in_time(svc):
     with pytest.raises(ToolError, match="horizons"):
         svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
                  as_of=CUT, start="2024-01-01", horizons=[7])
+
+
+def test_fundamental_period_mode(svc):
+    m = svc.call("get_fundamental_metrics", ticker="TUPRS", start="2024-01-01", end=CUT)
+    assert m["mode"] == "period" and m["n_reports"] == 3
+    assert [r["fiscal_period"] for r in m["reports"]] == ["2024Q4", "2025Q1", "2025Q2"]
+    assert all(r["available_from"] > r["kap_disclosure_ts"][:10] or
+               r["available_from"] == r["kap_disclosure_ts"][:10] for r in m["reports"])
+    assert "PERIODS_MISSING_FROM_DATASET" in m["warnings"]
+    assert "reaction" not in m["reports"][0]
+    c = svc.call("calculate_fundamental_change", ticker="TUPRS", start="2024-01-01", end=CUT)
+    r0 = c["reports"][0]["reaction"]
+    assert set(r0) == {"1", "5", "20"} and r0["20"]["complete"]
+    assert c["improving_vs_not"]["improving"]["n"] + c["improving_vs_not"]["not_improving"][
+        "n"] <= c["n_reports"]
+    assert "causality_note" in c
+    none = svc.call("get_fundamental_metrics", ticker="GARAN", start="2024-01-01", end=CUT)
+    assert none["available"] is False
+
+
+def test_fundamental_reaction_window_incomplete_at_cutoff():
+    from bist_harness.tools.service import ToolService
+
+    ctx = cut_context(make_tool_context(), "2025-08-20")  # 2025Q2 disclosed 2025-08-09
+    svc = ToolService(ctx)
+    c = svc.call("calculate_fundamental_change", ticker="TUPRS", start="2025-01-01",
+                 end="2025-08-20")
+    last = c["reports"][-1]
+    assert last["fiscal_period"] == "2025Q2"
+    assert last["reaction"]["1"]["complete"] and not last["reaction"]["20"]["complete"]
+    assert last["reaction"]["20"]["ret"] is None
+    assert "2025Q2:20d" in c["incomplete_windows"]
+    assert "INCOMPLETE_REACTION_WINDOWS" in c["warnings"]
+
+
+def test_gate_reads_period_fundamentals(svc):
+    aid = "gate1"
+    svc.call("calculate_fundamental_change", aid, ticker="TUPRS", start="2024-01-01", end=CUT)
+    gate = svc.call("check_data_quality", ticker="TUPRS", as_of=CUT, analysis_id=aid)
+    assert gate["status"] != "HARD_BLOCK"

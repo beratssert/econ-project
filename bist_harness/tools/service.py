@@ -46,6 +46,7 @@ from bist_harness.research.calendar_patterns import test_weekday_pattern as week
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
 from bist_harness.research.qa_studies import (
     catchup_backtest,
+    fundamental_period_study,
     reversal_period_study,
     weekday_sequence_study,
 )
@@ -389,7 +390,29 @@ class ToolService:
         got = asof_fundamentals(frame, self._ts(as_of), ticker)
         return None if got.empty else got.iloc[-1]
 
-    def get_fundamental_metrics(self, ticker: str, as_of: str) -> dict:
+    def _fund_period(self, ticker: str, start: str, end: str | None, reaction: bool) -> dict:
+        self._ticker(ticker)
+        changes = self.ctx.fundamental_changes
+        if changes is None or changes.empty or ticker not in set(changes["ticker"]):
+            return {"ticker": ticker, "mode": "period", "available": False, "n_reports": 0,
+                    "warnings": ["NO_FUNDAMENTALS_FOR_TICKER"]}
+        last = end or (self.ctx.analysis_date.isoformat() if self.ctx.analysis_date
+                       else self.ds.calendar.index.max())
+        out = fundamental_period_study(
+            changes, {t: df["adj_close"] for t, df in self.ds.prices.items()},
+            self.ds.benchmark["adj_close"], self.ds.peer_groups, ticker, start, last,
+            with_reaction=reaction)
+        group = self.ds.peer_groups.get(ticker)
+        if reaction and group is not None:
+            out["sector_basket"] = {"tier": group.tier, "peers": list(group.peers)}
+        return {"mode": "period", "available": out["n_reports"] > 0, **out}
+
+    def get_fundamental_metrics(self, ticker: str, as_of: str | None = None,
+                                start: str | None = None, end: str | None = None) -> dict:
+        if start is not None:
+            return self._fund_period(ticker, start, end, reaction=False)
+        if as_of is None:
+            raise ToolError("as_of or start is required")
         row = self._fund_asof(self.ctx.fundamentals, ticker, as_of)
         if row is None:
             return {"ticker": ticker, "as_of": as_of, "available": False}
@@ -397,7 +420,13 @@ class ToolService:
                 "available_from": row["available_from"], "period_end": row["period_end"],
                 **{k: row.get(k) for k in FUNDAMENTAL_FIELDS}}
 
-    def calculate_fundamental_change(self, ticker: str, as_of: str) -> dict:
+    def calculate_fundamental_change(self, ticker: str, as_of: str | None = None,
+                                     start: str | None = None, end: str | None = None,
+                                     include_price_reaction: bool = True) -> dict:
+        if start is not None:
+            return self._fund_period(ticker, start, end, reaction=include_price_reaction)
+        if as_of is None:
+            raise ToolError("as_of or start is required")
         row = self._fund_asof(self.ctx.fundamental_changes, ticker, as_of)
         if row is None:
             return {"ticker": ticker, "as_of": as_of, "available": False}
@@ -527,7 +556,12 @@ class ToolService:
         funds = []
         for o in by_tool.get("get_fundamental_metrics", []) + by_tool.get(
                 "calculate_fundamental_change", []):
-            if o.get("available"):
+            if o.get("mode") == "period":
+                for r in o.get("reports", []):
+                    funds.append(FundamentalUse(fiscal_period=r["fiscal_period"],
+                                                period_end=r["period_end"],
+                                                available_from=r["available_from"]))
+            elif o.get("available"):
                 funds.append(FundamentalUse(fiscal_period=o["fiscal_period"],
                                             period_end=o["period_end"],
                                             available_from=o["available_from"]))

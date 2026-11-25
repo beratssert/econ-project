@@ -336,3 +336,127 @@ def reversal_period_study(events: pd.DataFrame, event_type: str, start, end,
         warnings.append("INCOMPLETE_FORWARD_WINDOWS_EXCLUDED")
     out["warnings"] = warnings
     return out
+
+
+# ---------------------------------------------------------------------------- fundamentals
+TYPICAL_MAX_DISCLOSURE_LAG_DAYS = 75  # KAP deadlines: ~50-70 days after quarter end (annual ~70)
+
+
+def _quarter_label(ts: pd.Timestamp) -> str:
+    return f"{ts.year}Q{(ts.month - 1) // 3 + 1}"
+
+
+def expected_missing_quarters(available_periods: list[str], start, end) -> list[str]:
+    """Fiscal quarters that were very likely disclosed inside [start, end] but are absent.
+
+    A quarter counts when its typical disclosure window (quarter end + 30 to + 75 days) lies
+    inside the range. This is an estimate from KAP deadlines, labelled as such.
+    """
+    s, e = pd.Timestamp(start), pd.Timestamp(end)
+    q_ends = pd.date_range(s - pd.Timedelta(days=TYPICAL_MAX_DISCLOSURE_LAG_DAYS), e,
+                           freq="QE")
+    out = []
+    for q in q_ends:
+        if q + pd.Timedelta(days=30) >= s and q + pd.Timedelta(
+                days=TYPICAL_MAX_DISCLOSURE_LAG_DAYS) <= e:
+            label = _quarter_label(q)
+            if label not in available_periods:
+                out.append(label)
+    return out
+
+
+def fundamental_period_study(
+    changes: pd.DataFrame,
+    closes: dict[str, pd.Series],
+    benchmark: pd.Series,
+    peer_groups: dict,
+    ticker: str,
+    start,
+    end,
+    horizons: tuple[int, ...] = (1, 5, 20),
+    with_reaction: bool = True,
+) -> dict:
+    """Every report of `ticker` that became public in [start, end]: EBITDA margin and net
+    debt/EBITDA with their changes and, optionally, the price reaction after the KAP disclosure.
+
+    Day 0 is the first session whose close follows the disclosure (`available_from`). Returns
+    run from the close of day -1 to the close of day +h; abnormal returns subtract XU100 and the
+    median of the sector peer basket over the same window. A window that ends after the data
+    cut-off is incomplete: its return is missing, never filled.
+    """
+    from bist_harness.research.fundamental_reaction import disclosure_event_returns
+
+    rows = changes[(changes["ticker"] == ticker)
+                   & (changes["available_from"] >= pd.Timestamp(start))
+                   & (changes["available_from"] <= pd.Timestamp(end))].sort_values(
+        "available_from")
+    all_periods = changes.loc[changes["ticker"] == ticker, "fiscal_period"].tolist()
+    reports = []
+    for r in rows.itertuples():
+        yoy = r.ebitda_margin_change if hasattr(r, "ebitda_margin_change") else np.nan
+        lev = r.net_debt_to_ebitda_chg
+        improving = None
+        if pd.notna(yoy):
+            improving = bool(yoy > 0 and (pd.isna(lev) or lev <= 0))
+        reports.append({
+            "fiscal_period": r.fiscal_period, "period_end": r.period_end,
+            "kap_disclosure_ts": r.disclosure_ts, "available_from": r.available_from,
+            "is_bank": bool(r.is_bank), "ebitda_margin": _num(r.ebitda_margin),
+            "ebitda_margin_yoy_change": _num(yoy),
+            "ebitda_margin_change_vs_prev_report": _num(r.ebitda_margin_chg),
+            "net_debt_to_ebitda": _num(r.net_debt_to_ebitda),
+            "net_debt_to_ebitda_change_vs_prev_report": _num(lev),
+            "revenue_growth_ytd": _num(r.revenue_growth_ytd),
+            "improving": improving})
+    out = {"ticker": ticker, "start": pd.Timestamp(start).date().isoformat(),
+           "end": pd.Timestamp(end).date().isoformat(), "n_reports": len(reports),
+           "reports": reports,
+           "improvement_definition": "EBITDA margin above the same period of the previous year "
+                                     "and net debt/EBITDA not higher than in the previous report",
+           "dataset_periods": all_periods,
+           "expected_but_missing_quarters": expected_missing_quarters(all_periods, start, end),
+           "coverage_note": "statements are entered for the TMS 29 consistent window "
+                            f"({all_periods[0] if all_periods else 'none'} onward); earlier "
+                            "disclosures are not in the dataset"}
+    warnings = []
+    if out["expected_but_missing_quarters"]:
+        warnings.append("PERIODS_MISSING_FROM_DATASET")
+    if reports and reports[0]["is_bank"]:
+        warnings.append("BANK_EBITDA_RATIOS_NOT_MEANINGFUL")
+    if with_reaction and reports:
+        events = rows[["ticker", "fiscal_period", "available_from", "is_bank"]]
+        react = disclosure_event_returns(events, closes, benchmark, peer_groups, horizons)
+        react = react.set_index("fiscal_period")
+        incomplete = []
+        for rep in reports:
+            fp = rep["fiscal_period"]
+            rr = react.loc[fp] if fp in react.index else None
+            rep["reaction"] = {}
+            for h in horizons:
+                vals = {k: (None if rr is None else _num(rr.get(f"{k}_{h}d")))
+                        for k in ("ret", "car_xu100", "car_sector")}
+                vals["complete"] = vals["ret"] is not None
+                if not vals["complete"]:
+                    incomplete.append(f"{fp}:{h}d")
+                rep["reaction"][str(h)] = vals
+        out["incomplete_windows"] = incomplete
+        if incomplete:
+            warnings.append("INCOMPLETE_REACTION_WINDOWS")
+        groups = {}
+        for label, flag in (("improving", True), ("not_improving", False)):
+            sel = [r for r in reports if r["improving"] is flag]
+            g = {"n": len(sel)}
+            for h in horizons:
+                vals = pd.Series([r["reaction"][str(h)]["car_xu100"] for r in sel], dtype=float)
+                sec = pd.Series([r["reaction"][str(h)]["car_sector"] for r in sel], dtype=float)
+                g[f"mean_car_xu100_{h}d"] = _num(vals.mean()) if vals.notna().any() else None
+                g[f"mean_car_sector_{h}d"] = _num(sec.mean()) if sec.notna().any() else None
+                g[f"n_complete_{h}d"] = int(vals.notna().sum())
+            groups[label] = g
+        out["improving_vs_not"] = groups
+        out["causality_note"] = ("association over a handful of disclosures; not evidence that "
+                                 "better statements cause price rises")
+        if len(reports) < 10:
+            warnings.append("FEW_DISCLOSURES")
+    out["warnings"] = warnings
+    return out
