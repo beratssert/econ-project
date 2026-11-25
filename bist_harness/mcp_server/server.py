@@ -63,11 +63,19 @@ def build_server(service: ToolService) -> MCPServer:
         return service.call("rank_sector_relative_strength", analysis_id, ticker=ticker,
                             as_of=as_of, window=window, peers=peers)
 
-    @server.tool(description="Weekday return pattern with date-clustered significance.")
-    def test_weekday_pattern(ticker: str, weekday: str, start: str, end: str,
+    @server.tool(description="Weekday return pattern with date-clustered significance; with "
+                 "condition_days/outcome_days, a weekly sequence (e.g. Mon-Tue-Wed down then "
+                 "Thu-Fri up) in sample [start, end] and out of sample [oos_start, oos_end].")
+    def test_weekday_pattern(ticker: str, start: str, end: str, weekday: str | None = None,
+                             condition_days: list[str] | None = None,
+                             condition_sign: str = "down",
+                             outcome_days: list[str] | None = None, outcome_sign: str = "up",
+                             oos_start: str | None = None, oos_end: str | None = None,
                              analysis_id: str | None = None) -> dict[str, Any]:
-        return service.call("test_weekday_pattern", analysis_id, ticker=ticker,
-                            weekday=weekday, start=start, end=end)
+        return service.call("test_weekday_pattern", analysis_id, ticker=ticker, start=start,
+                            end=end, weekday=weekday, condition_days=condition_days,
+                            condition_sign=condition_sign, outcome_days=outcome_days,
+                            outcome_sign=outcome_sign, oos_start=oos_start, oos_end=oos_end)
 
     @server.tool(description="Point-in-time financial metrics of the latest public report.")
     def get_fundamental_metrics(ticker: str, as_of: str,

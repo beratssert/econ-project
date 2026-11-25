@@ -56,3 +56,58 @@ def test_strong_sector_filter_and_ticker_filter():
     out = catchup_backtest(_closes(), "2024-01-01", "2024-04-30", window=5, horizons=(5,),
                            min_gap=0.05, ticker="A")
     assert out["n_signals"] == 0
+
+
+def _weekly_returns(n_weeks=60, seed=1, plant=True):
+    from bist_harness.data.calendar import annotate_calendar
+    from bist_harness.research.qa_studies import WEEKDAYS
+
+    idx = pd.bdate_range("2024-01-01", periods=n_weeks * 5, name="date")
+    rng = np.random.default_rng(seed)
+    r = pd.Series(rng.normal(0, 0.01, len(idx)), index=idx)
+    if plant:  # every 3rd week: Mon-Wed down, Thu-Fri strongly up
+        for w in range(0, n_weeks, 3):
+            d = idx[w * 5: w * 5 + 5]
+            r[d[:3]] = -0.01
+            r[d[3:]] = 0.02
+    assert list(idx[:5].strftime("%a")) == list(WEEKDAYS)
+    return r, annotate_calendar(idx)
+
+
+def test_weekday_sequence_counts_and_verdict():
+    from bist_harness.research.qa_studies import weekday_sequence_study
+
+    r, cal = _weekly_returns()
+    out = weekday_sequence_study(r, cal, ["Mon", "Tue", "Wed"], "down", ["Thu", "Fri"], "up",
+                                 ("2024-01-01", "2024-08-31"), ("2024-09-01", "2025-12-31"))
+    ins = out["in_sample"]
+    assert ins["n_full_weeks"] > 0 and ins["n_condition_weeks"] >= ins["n_pattern_realized"]
+    assert ins["conditional"]["mean"] > ins["unconditional"]["mean"]
+    assert ins["p_value_bonferroni"] == pytest.approx(min(1, ins["p_value_vs_other_weeks"] * 32))
+    assert out["out_of_sample"]["start"] == "2024-09-01"
+    assert out["verdict"] in ("PERSISTS_OUT_OF_SAMPLE", "IN_SAMPLE_SIGNIFICANT",
+                              "DID_NOT_PERSIST_OUT_OF_SAMPLE")
+    manual = 0
+    for w in range(len(r) // 5):
+        d = r.iloc[w * 5: w * 5 + 5]
+        if d.index[0] >= pd.Timestamp("2024-01-01") and d.index[-1] <= pd.Timestamp("2024-08-31"):
+            manual += bool((d.iloc[:3] < 0).all())
+    assert ins["n_condition_weeks"] == manual
+
+
+def test_weekday_sequence_rejects_bad_specs():
+    from bist_harness.research.qa_studies import weekday_sequence_study
+
+    r, cal = _weekly_returns(10)
+    for cond, outc in ((["Thu"], ["Mon"]), (["Mon"], ["Mon"]), (["Sat"], ["Fri"]), ([], ["Fri"])):
+        with pytest.raises(ValueError):
+            weekday_sequence_study(r, cal, cond, "down", outc, "up", ("2024-01-01", "2024-12-31"))
+
+
+def test_no_pattern_is_not_significant():
+    from bist_harness.research.qa_studies import weekday_sequence_study
+
+    r, cal = _weekly_returns(120, seed=5, plant=False)
+    out = weekday_sequence_study(r, cal, ["Mon", "Tue", "Wed"], "down", ["Thu", "Fri"], "up",
+                                 ("2024-01-01", "2026-12-31"))
+    assert out["verdict"] in ("NOT_SIGNIFICANT_IN_SAMPLE", "INSUFFICIENT_DATA")

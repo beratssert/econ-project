@@ -44,7 +44,7 @@ from bist_harness.quality.gate import FundamentalUse, GateInput, check_data_qual
 from bist_harness.research.calendar_patterns import daily_returns
 from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
-from bist_harness.research.qa_studies import catchup_backtest
+from bist_harness.research.qa_studies import catchup_backtest, weekday_sequence_study
 
 SNAPSHOT_COLUMNS = [
     "close", "rsi", "macd", "macd_signal", "macd_hist", "bb_mid", "bb_upper", "bb_lower",
@@ -333,7 +333,26 @@ class ToolService:
                 "peer_tier": group.tier, "includes_self": group.includes_self,
                 "peers": list(group.peers)}
 
-    def test_weekday_pattern(self, ticker: str, weekday: str, start: str, end: str) -> dict:
+    def test_weekday_pattern(self, ticker: str, start: str, end: str, weekday: str | None = None,
+                             condition_days: list[str] | None = None,
+                             condition_sign: str = "down", outcome_days: list[str] | None = None,
+                             outcome_sign: str = "up", oos_start: str | None = None,
+                             oos_end: str | None = None) -> dict:
+        if condition_days or outcome_days:
+            close = self._ticker(ticker)["adj_close"]
+            rets = (close / close.shift(1) - 1).reindex(self.ds.calendar.index)
+            oos = (oos_start, oos_end) if oos_start and oos_end else None
+            if (oos_start is None) != (oos_end is None):
+                raise ToolError("give both oos_start and oos_end")
+            try:
+                out = weekday_sequence_study(rets, self.ds.calendar, list(condition_days or []),
+                                             condition_sign, list(outcome_days or []),
+                                             outcome_sign, (start, end), oos)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            return {"ticker": ticker, "mode": "sequence", **out}
+        if weekday is None:
+            raise ToolError("weekday or condition_days/outcome_days is required")
         rets = daily_returns({ticker: self._ticker(ticker)["adj_close"]}).loc[start:end]
         out = weekday_stats(rets, self.ds.calendar, weekday, n_boot=500)
         return {"ticker": ticker, "start": start, "end": end, **out}

@@ -62,3 +62,21 @@ def test_catchup_backtest_tool(svc):
         svc.call("run_backtest", strategy="momentum", start="2025-01-01", end=CUT)
     with pytest.raises(ToolError, match="variant"):
         svc.call("run_backtest", start="2025-01-01", end=CUT)
+
+
+def test_weekday_sequence_tool(svc):
+    out = svc.call("test_weekday_pattern", ticker="THYAO", start="2024-01-01",
+                   end="2025-12-31", condition_days=["Mon", "Tue", "Wed"],
+                   condition_sign="down", outcome_days=["Thu", "Fri"], outcome_sign="up",
+                   oos_start="2026-01-01", oos_end=CUT)
+    assert out["mode"] == "sequence" and "out_of_sample" in out and out["verdict"]
+    old = svc.call("test_weekday_pattern", ticker="THYAO", weekday="Mon", start="2025-01-01",
+                   end=CUT)
+    assert old["pattern"] == "weekday_Mon"
+    with pytest.raises(ToolError, match="after the analysis date"):
+        svc.call("test_weekday_pattern", ticker="THYAO", start="2024-01-01", end="2025-12-31",
+                 condition_days=["Mon"], outcome_days=["Fri"], oos_start="2026-01-01",
+                 oos_end="2026-12-31")
+    with pytest.raises(ToolError, match="after the condition"):
+        svc.call("test_weekday_pattern", ticker="THYAO", start="2024-01-01", end=CUT,
+                 condition_days=["Fri"], outcome_days=["Mon"])

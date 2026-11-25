@@ -135,3 +135,127 @@ def catchup_backtest(
         out["incomplete_signal_dates"] = [d.date().isoformat() for d in incomplete["date"]]
     out["warnings"] = sorted(set(warnings))
     return out
+
+
+# ---------------------------------------------------------------------------- weekday sequences
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri")
+N_SIGN_PATTERNS = 2 ** len(WEEKDAYS)  # every up/down assignment of a five-day week
+
+
+def _weekly_table(returns: pd.Series, calendar: pd.DataFrame) -> pd.DataFrame:
+    """One row per full five-session week (Mon-Fri, no closure inside): daily returns."""
+    cal = calendar.reindex(returns.index).dropna(subset=["week_id"])
+    rows = []
+    for _, week in cal.groupby("week_id"):
+        if list(week["weekday"]) != list(WEEKDAYS):
+            continue
+        r = returns.loc[week.index]
+        if r.isna().any():
+            continue
+        rows.append({"week_start": week.index[0], "week_end": week.index[-1],
+                     **dict(zip(WEEKDAYS, r.values, strict=True))})
+    return pd.DataFrame(rows)
+
+
+def _sequence_period(weeks: pd.DataFrame, start, end, condition_days, condition_sign,
+                     outcome_days, outcome_sign) -> dict:
+    from bist_harness.research.stats import permutation_pvalue
+
+    w = weeks[(weeks["week_start"] >= pd.Timestamp(start))
+              & (weeks["week_end"] <= pd.Timestamp(end))]
+    out: dict = {"start": pd.Timestamp(start).date().isoformat(),
+                 "end": pd.Timestamp(end).date().isoformat(), "n_full_weeks": int(len(w))}
+    if w.empty:
+        out["warnings"] = ["NO_FULL_WEEKS"]
+        return out
+    sgn = 1.0 if condition_sign == "up" else -1.0
+    cond = (w[list(condition_days)] * sgn > 0).all(axis=1)
+    outcome = (1 + w[list(outcome_days)]).prod(axis=1) - 1
+    osg = 1.0 if outcome_sign == "up" else -1.0
+    hit = outcome * osg > 0
+    c_out, rest = outcome[cond], outcome[~cond]
+    out.update({
+        "n_condition_weeks": int(cond.sum()),
+        "n_pattern_realized": int((cond & hit).sum()),
+        "realization_rate": _num(hit[cond].mean()) if cond.any() else None,
+        "conditional": _summary(c_out),
+        "unconditional": _summary(outcome),
+        "unconditional_hit_rate": _num(hit.mean()),
+        "diff_mean_vs_unconditional": _num(c_out.mean() - outcome.mean()) if cond.any()
+        else None,
+        "conditional_mean_after_cost": _num(c_out.mean() * osg - ROUND_TRIP) if cond.any()
+        else None,
+        "p_value_vs_other_weeks": _num(permutation_pvalue(c_out, rest, 2000, seed=0))
+        if cond.sum() >= 2 and len(rest) >= 2 else None,
+    })
+    p = out["p_value_vs_other_weeks"]
+    out["p_value_bonferroni"] = None if p is None else min(1.0, p * N_SIGN_PATTERNS)
+    warnings = []
+    if out["n_condition_weeks"] < MIN_EVENTS:
+        warnings.append("FEW_OCCURRENCES")
+    out["warnings"] = warnings
+    return out
+
+
+def weekday_sequence_study(
+    returns: pd.Series,
+    calendar: pd.DataFrame,
+    condition_days: list[str],
+    condition_sign: str,
+    outcome_days: list[str],
+    outcome_sign: str,
+    is_period: tuple,
+    oos_period: tuple | None = None,
+) -> dict:
+    """Weekly pattern 'condition days all <sign>, then outcome days <sign>' in and out of sample.
+
+    The outcome is the compounded return of the outcome days in the same full week. It is
+    compared with the same outcome in all other full weeks (unconditional) and tested by a
+    permutation test; Bonferroni over the 32 possible up/down patterns of a week shows how much
+    a pattern found by searching would have to beat chance.
+    """
+    days = [*condition_days, *outcome_days]
+    if not condition_days or not outcome_days or any(d not in WEEKDAYS for d in days):
+        raise ValueError(f"days must be among {WEEKDAYS}")
+    if set(condition_days) & set(outcome_days):
+        raise ValueError("condition and outcome days must differ")
+    if WEEKDAYS.index(max(condition_days, key=WEEKDAYS.index)) >= \
+            WEEKDAYS.index(min(outcome_days, key=WEEKDAYS.index)):
+        raise ValueError("outcome days must come after the condition days")
+    if condition_sign not in ("up", "down") or outcome_sign not in ("up", "down"):
+        raise ValueError("signs must be 'up' or 'down'")
+    weeks = _weekly_table(returns, calendar)
+    pattern = (f"{'-'.join(condition_days)} {condition_sign}, then "
+               f"{'-'.join(outcome_days)} {outcome_sign}")
+    args = (condition_days, condition_sign, outcome_days, outcome_sign)
+    out = {"pattern": pattern, "in_sample": _sequence_period(weeks, *is_period, *args),
+           "cost_round_trip": ROUND_TRIP, "n_sign_patterns_in_family": N_SIGN_PATTERNS,
+           "multiple_testing_note": "one of 32 possible up/down week patterns; a pattern found "
+                                    "by searching needs Bonferroni p < 0.05"}
+    if oos_period is not None:
+        out["out_of_sample"] = _sequence_period(weeks, *oos_period, *args)
+    out["verdict"] = _sequence_verdict(out)
+    return out
+
+
+def _sequence_verdict(out: dict) -> str:
+    ins, oos = out["in_sample"], out.get("out_of_sample")
+
+    def sig(period, level):
+        p = period.get("p_value_vs_other_weeks")
+        d = period.get("diff_mean_vs_unconditional")
+        return p is not None and d is not None and p < level, d
+
+    is_sig, is_d = sig(ins, 0.05)
+    if ins.get("n_condition_weeks", 0) < 5:
+        return "INSUFFICIENT_DATA"
+    if oos is None:
+        return "IN_SAMPLE_SIGNIFICANT" if is_sig else "NOT_SIGNIFICANT_IN_SAMPLE"
+    oos_sig, oos_d = sig(oos, 0.10)
+    if not is_sig:
+        return "NOT_SIGNIFICANT_IN_SAMPLE"
+    if oos.get("n_condition_weeks", 0) < 5:
+        return "IN_SAMPLE_ONLY_OOS_INSUFFICIENT"
+    if oos_d is not None and np.sign(oos_d) == np.sign(is_d) and oos_sig:
+        return "PERSISTS_OUT_OF_SAMPLE"
+    return "DID_NOT_PERSIST_OUT_OF_SAMPLE"
