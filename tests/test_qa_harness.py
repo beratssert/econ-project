@@ -167,3 +167,34 @@ def test_no_llm_gives_labelled_template(svc):
     run = QAHarness(svc, None, CUT).ask("soru")
     assert run.answer_source == "template_fallback" and run.action == "INVESTIGATE"
     assert run.allowed_actions == ["INVESTIGATE", "ANALYSIS_UNSAFE"]
+
+
+def test_trace_has_every_required_field(svc, tmp_path):
+    import json as _json
+
+    from bist_harness.qa.trace import build_trace, validate_trace, write_trace
+    from bist_harness.rag.retriever import Retriever
+
+    def answer(user, last, n):
+        return (f"Fark %{_gap_pct(user)} [E1]. Bu çıktı yatırım tavsiyesi değildir; geçmiş "
+                "veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: INVESTIGATE")
+    llm = scripted(GOOD, answer)
+    llm.temperature, llm.seed = 0.0, 481
+    h = QAHarness(svc, llm, CUT, retriever=Retriever.load())
+    run = h.ask("Bankacılık sektöründe geride kalan hisse hangisi?")
+    model = {"name": "fake", "base_model": "base", "adapter_sha256": "abc", "backend": "fake"}
+    trace = build_trace(run, model, CUT, "S1")
+    assert validate_trace(trace) == []
+    assert trace["generation"] == {"temperature": 0.0, "seed": 481,
+                                   "decoding": "greedy (temperature 0, top_k 1)",
+                                   "response_cache": False}
+    assert trace["retrieval"] and trace["retrieval"][0]["hits"]
+    assert "BAĞLAM" in trace["system_prompts"][0]["text"]
+    assert all("output" in c for c in trace["tool_calls"] if c["status"] == "ok")
+    path = write_trace(trace, tmp_path / "t.json")
+    assert validate_trace(_json.loads(path.read_text())) == []
+    broken = dict(trace)
+    broken.pop("final_answer")
+    broken["generation"] = {"temperature": None, "seed": 1}
+    errs = validate_trace(broken)
+    assert "missing final_answer" in errs and "generation.temperature missing" in errs
