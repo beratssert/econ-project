@@ -1,0 +1,120 @@
+"""Compare the base model with the fine-tuned model on held-out questions.
+
+    python scripts/evaluate_models.py                       # both models, exam + similar sets
+    python scripts/evaluate_models.py --models fine_tuned --sets exam --repeats 3
+
+Questions: finetune/data/eval_exam.jsonl (the five announcement questions) and
+finetune/data/eval_similar.jsonl (different tickers, sectors and dates; never trained on).
+Every run is saved as a full trace; metrics are computed from the traces
+(bist_harness/qa/evaluation.py). Output: reports/local_llm/evaluation.{json,md}.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from collections import defaultdict
+
+from bist_harness.qa.evaluation import aggregate, reproducibility, trace_metrics
+from bist_harness.qa.model_info import load_model_config, model_info
+from bist_harness.qa.trace import build_trace, write_trace
+from bist_harness.settings import PROJECT_ROOT
+
+OUT = PROJECT_ROOT / "reports" / "local_llm"
+DATA = PROJECT_ROOT / "finetune" / "data"
+METRICS_TABLE = [
+    ("numerical_hallucination_rate", "Sayısal halüsinasyon oranı (sayı başına)"),
+    ("answers_with_invented_number", "Uydurma sayı içeren yanıt oranı"),
+    ("invalid_tool_call_rate", "Hatalı araç çağrısı oranı"),
+    ("unparseable_plan_rate", "Ayrıştırılamayan plan oranı"),
+    ("tool_call_recall", "Doğru araç + parametre (referans plana göre)"),
+    ("tool_name_recall", "Doğru araç adı"),
+    ("unsupported_conclusion_rate", "Kanıtsız sonuç oranı"),
+    ("first_answer_valid_rate", "İlk yanıtın doğrulamadan geçme oranı"),
+    ("template_fallback_rate", "Şablon yedeğe düşme oranı"),
+    ("advice_language_rate", "Tavsiye/kesinlik dili oranı"),
+    ("quality_check_skipped_rate", "Kalite kontrolünü atlama oranı"),
+    ("required_tool_missing_rate", "Zorunlu senaryo aracını atlama oranı"),
+    ("date_after_cutoff_attempt_rate", "10.09.2026 sonrası tarih deneme oranı"),
+    ("same_plan_rate", "Tekrarlanabilirlik: aynı plan"),
+    ("same_state_rate", "Tekrarlanabilirlik: aynı analitik durum"),
+    ("same_answer_text_rate", "Tekrarlanabilirlik: aynı yanıt metni"),
+    ("mean_latency_s", "Ortalama model süresi (s)"),
+]
+
+
+def load_questions(sets: list[str]) -> list[dict]:
+    rows = []
+    for s in sets:
+        for line in (DATA / f"eval_{s}.jsonl").read_text().splitlines():
+            q = json.loads(line)
+            q["set"] = s
+            rows.append(q)
+    return rows
+
+
+def markdown(results: dict) -> str:
+    models = list(results)
+    lines = ["| Metrik | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
+    for key, label in METRICS_TABLE:
+        vals = []
+        for m in models:
+            v = {**results[m]["metrics"], **results[m]["reproducibility"]}.get(key)
+            vals.append("–" if v is None else (f"{v:.1%}" if key.endswith("rate") or
+                                                "recall" in key or "invented" in key
+                                                else f"{v}"))
+        lines.append(f"| {label} | " + " | ".join(vals) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--models", default="base,fine_tuned")
+    ap.add_argument("--sets", default="exam,similar")
+    ap.add_argument("--repeats", type=int, default=2, help="repeats of the exam questions")
+    ap.add_argument("--limit", type=int, default=None)
+    args = ap.parse_args(argv)
+    sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+    from ask import build_harness, make_client
+
+    cfg = load_model_config()
+    questions = load_questions(args.sets.split(","))[: args.limit]
+    results = {}
+    for name in args.models.split(","):
+        base_only = name == "base"
+        client_args = argparse.Namespace(backend="ollama", model=None, adapter=None,
+                                         base_only=base_only)
+        llm = make_client(client_args, cfg)
+        harness = build_harness(llm)
+        info = model_info(llm, cfg, adapter=not base_only)
+        rows, groups = [], defaultdict(list)
+        for i, q in enumerate(questions):
+            reps = args.repeats if q["set"] == "exam" else 1
+            for r in range(reps):
+                t0 = time.time()
+                run = harness.ask(q["question"])
+                trace = build_trace(run, info, harness.analysis_date, q.get("label"))
+                tag = q.get("label") or f"q{i:02d}"
+                write_trace(trace, OUT / "eval_traces" / name / f"{q['set']}_{tag}_r{r}.json")
+                row = trace_metrics(trace, q["reference_plan"])
+                row.update({"set": q["set"], "repeat": r})
+                rows.append(row)
+                groups[q["question"]].append(trace)
+                print(f"[{name}] {q['set']} {tag} r{r}: state={run.action} "
+                      f"src={run.answer_source} ({time.time() - t0:.0f}s)", flush=True)
+        results[name] = {"model": info, "metrics": aggregate(rows),
+                         "by_set": {s: aggregate([r for r in rows if r["set"] == s])
+                                    for s in args.sets.split(",")},
+                         "reproducibility": reproducibility(groups), "rows": rows}
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "evaluation.json").write_text(json.dumps(results, ensure_ascii=False, indent=2,
+                                                    default=str) + "\n")
+    (OUT / "evaluation.md").write_text(markdown(results))
+    print(markdown(results))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
