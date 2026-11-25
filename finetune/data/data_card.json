@@ -1,0 +1,88 @@
+{
+  "prompt_version": "qa-v1",
+  "knowledge_base": "kb-v1",
+  "analysis_date": "2026-09-10",
+  "seeds": {
+    "train": 1,
+    "dev": 2,
+    "eval_similar": 3
+  },
+  "generator_counts": {
+    "catch_up": 260,
+    "weekday_pattern": 200,
+    "technical_reversal": 260,
+    "fundamental_reaction": 180,
+    "macro_advice": 140,
+    "macro": 80
+  },
+  "method": "Questions from Turkish templates with sampled tickers, sectors, dates, windows, patterns, events and conditions. The gold plan is run by the real harness on data cut at the analysis date; the target answer is written by deterministic templates from the compact tool outputs and must pass the same numeric/citation/advice/state verifier as a model answer. One chat record per model call (plan, answer). No cloud model.",
+  "exclusions": "the five announcement questions' parameter combinations (5) are excluded from train/dev/eval_similar; dev and eval_similar exclude every train combination",
+  "train": {
+    "questions": 1120,
+    "records": 2240,
+    "teacher_failures": 0,
+    "failures": [],
+    "by_scenario": {
+      "catch_up": 260,
+      "weekday_pattern": 200,
+      "technical_reversal": 260,
+      "fundamental_reaction": 180,
+      "macro_context": 220
+    },
+    "by_action": {
+      "WATCH": 514,
+      "INVESTIGATE": 354,
+      "POTENTIAL_CATCH_UP_CANDIDATE": 75,
+      "REJECT_SIGNAL": 140,
+      "TECHNICAL_REVERSAL_CANDIDATE": 10,
+      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 27
+    },
+    "by_purpose": {
+      "plan": 1120,
+      "answer": 1120
+    },
+    "lengths": {
+      "max_chars": 14009,
+      "median_chars": 5557,
+      "p95_chars": 11033,
+      "approx_max_tokens": 4669
+    }
+  },
+  "dev": {
+    "questions": 112,
+    "records": 224,
+    "teacher_failures": 0,
+    "failures": [],
+    "by_scenario": {
+      "catch_up": 26,
+      "weekday_pattern": 20,
+      "technical_reversal": 26,
+      "fundamental_reaction": 18,
+      "macro_context": 22
+    },
+    "by_action": {
+      "INVESTIGATE": 42,
+      "WATCH": 46,
+      "POTENTIAL_CATCH_UP_CANDIDATE": 6,
+      "REJECT_SIGNAL": 12,
+      "TECHNICAL_REVERSAL_CANDIDATE": 3,
+      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 3
+    },
+    "by_purpose": {
+      "plan": 112,
+      "answer": 112
+    },
+    "lengths": {
+      "max_chars": 13778,
+      "median_chars": 5520,
+      "p95_chars": 10608,
+      "approx_max_tokens": 4592
+    }
+  },
+  "eval_similar": {
+    "questions": 43
+  },
+  "eval_exam": {
+    "questions": 5
+  }
+}
