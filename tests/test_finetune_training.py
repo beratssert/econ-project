@@ -47,3 +47,11 @@ def test_bundle_contains_everything_the_notebook_needs(tmp_path):
     nb = json.loads((FT / "train_qlora.ipynb").read_text())
     src = "".join("".join(c["source"]) for c in nb["cells"])
     assert "bist_finetune_bundle.zip" in src and "train_qlora.py" in src
+
+
+def test_modelfile_is_deterministic_and_uses_adapter():
+    mod = load(ROOT / "scripts" / "build_ollama_model.py", "bom")
+    text = mod.modelfile("qwen2.5:7b-instruct-q4_K_M", "/x/adapter.gguf",
+                         {"temperature": 0.0, "seed": 481, "num_ctx": 8192})
+    assert text.splitlines()[:2] == ["FROM qwen2.5:7b-instruct-q4_K_M", "ADAPTER /x/adapter.gguf"]
+    assert "PARAMETER temperature 0.0" in text and "PARAMETER seed 481" in text

@@ -18,3 +18,5 @@ HANDOFF.md
 finetune/bist_finetune_bundle.zip
 finetune/checkpoints/
 finetune/adapter_smoke/
+finetune/Modelfile
+finetune/adapter/adapter.gguf
