@@ -24,6 +24,10 @@ series:
     stale_after_days: 7
   policy_rate:
     description: TCMB one-week repo rate, effective dates (decision announced the day before)
+    # Checked against the TCMB 1-week repo table on 2026-11-25: after 2026-01-23 (37.00) the
+    # next change is 2026-10-23, so 37.00 is the rate in force on the 2026-09-10 analysis date.
+    verified_on: "2026-11-25"
+    verified_unchanged_through: "2026-10-22"
     source: csv
     path: data/manual/macro/tcmb_policy_rate.csv
     date_column: effective_date
