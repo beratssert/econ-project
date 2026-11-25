@@ -70,10 +70,18 @@ class VerificationResult:
     reasons: list[str] = field(default_factory=list)
 
 
-def parse_number(text: str) -> tuple[float, int]:
-    """Parse '1.234,5', '1,234.5', '8,5', '8.5', '1,234' -> (value, displayed decimals)."""
+def parse_number(text: str, decimal_comma: bool = False) -> tuple[float, int]:
+    """Parse '1.234,5', '1,234.5', '8,5', '8.5', '1,234' -> (value, displayed decimals).
+
+    With `decimal_comma` (Turkish text) a single comma is always the decimal mark, so '0,092'
+    is 0.092 and '1,234' is 1.234; '1.234' is then read as a thousands-separated 1234.
+    """
     t = text
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+,\d+", t):
+    if decimal_comma and "," in t and "." not in t:
+        t = t.replace(",", ".")
+    elif decimal_comma and re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+,\d+", t):
         t = t.replace(".", "").replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(,\d{3})+\.\d+", t):
         t = t.replace(",", "")
@@ -105,7 +113,8 @@ def _masked(text: str) -> str:
     return masked
 
 
-def extract_numbers(text: str) -> tuple[list[NumberMention], list[tuple[int, int]]]:
+def extract_numbers(text: str, decimal_comma: bool = False
+                    ) -> tuple[list[NumberMention], list[tuple[int, int]]]:
     """Numbers (with units) and k/n ratios found outside ignored tokens."""
     masked = _masked(text)
     ratios = []
@@ -114,11 +123,11 @@ def extract_numbers(text: str) -> tuple[list[NumberMention], list[tuple[int, int
         masked = masked[: m.start()] + " " * (m.end() - m.start()) + masked[m.end():]
     mentions = []
     for m in YUZDE_RE.finditer(masked):
-        value, dec = parse_number(m.group("num"))
+        value, dec = parse_number(m.group("num"), decimal_comma)
         mentions.append(NumberMention(m.group(0), value, "percent", dec, m.start()))
         masked = masked[: m.start()] + " " * (m.end() - m.start()) + masked[m.end():]
     for m in NUMBER_RE.finditer(masked):
-        value, dec = parse_number(m.group("num"))
+        value, dec = parse_number(m.group("num"), decimal_comma)
         if m.group("sign") in ("-", "−"):
             value = -value
         mentions.append(NumberMention(m.group(0).strip(), value, _unit(m.group("unit")), dec,
@@ -175,8 +184,9 @@ def verify_explanation(
     evidence_ids: set[str],
     require_citation: bool = True,
     allowed_numbers: list[float] | None = None,
+    decimal_comma: bool = False,
 ) -> VerificationResult:
-    mentions, ratios = extract_numbers(text)
+    mentions, ratios = extract_numbers(text, decimal_comma)
     numbers = list(evidence_numbers) + list(allowed_numbers or [])
     unsupported = [m for m in mentions if not supported(m, numbers)]
     base = set(float(v) for v in numbers)

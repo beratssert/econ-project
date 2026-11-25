@@ -592,7 +592,8 @@ class ToolService:
                                             available_from=o["available_from"]))
         macro = by_tool.get("get_macro_context", [{}])[-1].get("warnings", [])
         news = by_tool.get("get_news_events")
-        events = [o["n_events"] for o in by_tool.get("detect_reversal_events", [])]
+        events = [o["n_events"] if "n_events" in o else o["all_events"]["n_events"]
+                  for o in by_tool.get("detect_reversal_events", [])]
         backtests = by_tool.get("run_backtest", [])
         group = self.ds.peer_groups.get(ticker)
         inp = GateInput(

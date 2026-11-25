@@ -365,9 +365,11 @@ def evidence_block(items: list[EvidenceItem]) -> str:
 
 
 def evidence_numbers(items: list[EvidenceItem]) -> list[float]:
+    """Numbers the model was shown: compact outputs and the call arguments."""
     nums: list[float] = []
     for i in items:
         nums.extend(numbers_in(compact(i.output)))
+        nums.extend(numbers_in(i.arguments))
     return nums
 
 
@@ -379,7 +381,7 @@ def _text_numbers(*texts: str) -> list[float]:
 
     out: list[float] = []
     for t in texts:
-        mentions, ratios = extract_numbers(t or "")
+        mentions, ratios = extract_numbers(t or "", decimal_comma=True)
         out += [m.value for m in mentions] + [float(x) for r in ratios for x in r]
     return out
 
@@ -393,7 +395,8 @@ def verify_answer(text: str, run: QARun) -> dict:
 
     check = verify_explanation(text, evidence_numbers(run.evidence),
                                {e.id for e in run.evidence}, require_citation=True,
-                               allowed_numbers=_text_numbers(run.question, *run.notes))
+                               allowed_numbers=_text_numbers(run.question, *run.notes),
+                               decimal_comma=True)
     reasons = [r for r in check.reasons if not r.startswith("forward-looking")]
     advice = advice_in_answer(text)
     if advice:

@@ -70,7 +70,7 @@ Kurallar:
    dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.
 4. Son satır tam olarak şu biçimde olsun: "Analitik durum: <DURUM>". DURUM yalnız şu
    listeden seçilir: {allowed}.
-5. Türkçe, en fazla 220 kelime. Son satırdan önce şu cümle yer alsın: "Bu çıktı yatırım
+5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: "Bu çıktı yatırım
    tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez."
 {context}"""
 

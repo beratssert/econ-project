@@ -195,3 +195,11 @@ def test_mcp_publishes_question_answering_parameters(svc):
         assert params <= set(schemas[tool]["properties"]), tool
     assert len(schemas) == 15
     assert res.structured_content["mode"] == "peer_group" and not res.is_error
+
+
+def test_gate_reads_period_reversal_counts(svc):
+    aid = "gate2"
+    svc.call("detect_reversal_events", aid, ticker="THYAO", event_type="bb_lower_touch",
+             as_of=CUT, start="2024-01-01")
+    gate = svc.call("check_data_quality", ticker="THYAO", as_of=CUT, analysis_id=aid)
+    assert gate["status"] in ("PASS", "PASS_WITH_WARNINGS", "INVESTIGATE")

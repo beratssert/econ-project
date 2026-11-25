@@ -97,3 +97,16 @@ def test_forward_looking_language_rejected():
     assert not verify_explanation("Target price reached [E1].", [], IDS).valid
     ok = "Lag is 8.5 pp [E1]. Historical evidence only; no guarantee of future return."
     assert verify_explanation(ok, [8.5], IDS).valid
+
+
+def test_decimal_comma_mode_reads_turkish_numbers():
+    from bist_harness.evidence.citation import parse_number, verify_explanation
+
+    assert parse_number("0,092", decimal_comma=True) == (0.092, 3)
+    assert parse_number("1,234", decimal_comma=True) == (1.234, 3)
+    assert parse_number("6.278", decimal_comma=True) == (6278.0, 0)
+    assert parse_number("1.234,5", decimal_comma=True) == (1234.5, 1)
+    assert parse_number("1,234") == (1234.0, 0)  # default (English) unchanged
+    ok = verify_explanation("p = 0,092 [E1]", [0.092], {"E1"}, decimal_comma=True)
+    assert ok.valid
+    assert not verify_explanation("p = 0,092 [E1]", [0.092], {"E1"}).valid
