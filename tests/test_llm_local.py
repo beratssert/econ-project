@@ -57,3 +57,78 @@ def test_errors_are_wrapped():
     with pytest.raises(LocalModelError, match="refused"):
         OllamaClient("m", http_post=post).generate("q")
     assert "error" in OllamaClient("m", http_post=post).describe()
+
+
+def test_hf_client_runs_greedy_with_adapter(monkeypatch):
+    import sys
+    import types
+
+    class T:  # minimal tensor stand-in
+        def __init__(self, n):
+            self.shape = (1, n)
+
+        def to(self, device):
+            return self
+
+        def __getitem__(self, idx):
+            return T2()
+
+    class T2:
+        shape = (3,)
+
+    calls = {}
+
+    class Tok:
+        eos_token_id = 0
+
+        @classmethod
+        def from_pretrained(cls, name, local_files_only):
+            calls["tok_offline"] = local_files_only
+            return cls()
+
+        def apply_chat_template(self, chat, add_generation_prompt, return_tensors):
+            calls["chat"] = chat
+            return T(5)
+
+        def decode(self, ids, skip_special_tokens):
+            return "yanıt"
+
+    class Net:
+        def to(self, d):
+            return self
+
+        def eval(self):
+            return self
+
+        def generate(self, ids, max_new_tokens, do_sample, pad_token_id):
+            calls["do_sample"] = do_sample
+            return T(8)
+
+    class AutoModel:
+        @staticmethod
+        def from_pretrained(name, local_files_only, torch_dtype):
+            calls["model_offline"] = local_files_only
+            return Net()
+
+    class Peft:
+        @staticmethod
+        def from_pretrained(net, adapter, is_trainable):
+            calls["adapter"] = adapter
+            return net
+
+    torch = types.SimpleNamespace(
+        float16="f16", float32="f32", manual_seed=lambda s: calls.setdefault("seed", s),
+        backends=types.SimpleNamespace(mps=types.SimpleNamespace(is_available=lambda: False)),
+        no_grad=lambda: __import__("contextlib").nullcontext())
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(
+        AutoModelForCausalLM=AutoModel, AutoTokenizer=Tok))
+    monkeypatch.setitem(sys.modules, "peft", types.SimpleNamespace(PeftModel=Peft))
+    from bist_harness.llm.local import HFAdapterClient
+
+    llm = HFAdapterClient("Qwen/Qwen2.5-7B-Instruct", "adapter/")
+    r = llm.generate("soru", system="s")
+    assert r.text == "yanıt" and r.output_tokens == 3 and r.input_tokens == 5
+    assert calls["tok_offline"] and calls["model_offline"] and calls["adapter"] == "adapter/"
+    assert calls["do_sample"] is False and calls["seed"] == 481
+    assert calls["chat"][0] == {"role": "system", "content": "s"}

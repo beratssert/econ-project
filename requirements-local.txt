@@ -1,0 +1,7 @@
+# Optional: run the base model + LoRA adapter directly with Hugging Face (HFAdapterClient).
+# The default runtime is Ollama (no Python ML dependencies needed).
+torch>=2.3
+transformers>=4.44
+peft>=0.12
+safetensors>=0.4
+accelerate>=0.33

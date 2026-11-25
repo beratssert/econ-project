@@ -106,3 +106,60 @@ class OllamaClient:
                 "quantization": details.get("quantization_level"),
                 "modified_at": data.get("modified_at"),
                 "adapter": "ADAPTER" in (data.get("modelfile") or "")}
+
+
+class HFAdapterClient:
+    """Base model from the local Hugging Face cache plus the LoRA adapter (safetensors), with
+    greedy decoding. Works offline (`local_files_only`); needs torch, transformers and peft
+    (requirements-local.txt). Slower than Ollama but uses the delivered adapter file as is.
+    """
+
+    supports_json_schema = False
+    thinking_level = "none"
+
+    def __init__(self, base_model: str, adapter_dir: str | None, seed: int = DEFAULT_SEED,
+                 max_new_tokens: int = 1024, device: str | None = None):
+        try:
+            import torch
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+        except ImportError as exc:  # pragma: no cover - optional dependency
+            raise LocalModelError("install requirements-local.txt for the HF backend") from exc
+        self.torch = torch
+        self.base_model, self.adapter_dir = base_model, adapter_dir
+        self.model = f"{base_model}+{adapter_dir}" if adapter_dir else base_model
+        self.temperature, self.seed, self.max_new_tokens = 0.0, seed, max_new_tokens
+        self.device = device or ("mps" if torch.backends.mps.is_available() else "cpu")
+        self.tokenizer = AutoTokenizer.from_pretrained(base_model, local_files_only=True)
+        net = AutoModelForCausalLM.from_pretrained(
+            base_model, local_files_only=True, torch_dtype=torch.float16
+            if self.device != "cpu" else torch.float32)
+        if adapter_dir:
+            from peft import PeftModel
+
+            net = PeftModel.from_pretrained(net, adapter_dir, is_trainable=False)
+        self.net = net.to(self.device).eval()
+        self.cache = None
+
+    def generate(self, messages: Sequence[Message] | str, system: str | None = None,
+                 tools: Sequence[ToolSpec] | None = None, run_id: str = "default",
+                 repeat_idx: int = 0, use_cache: bool = False,
+                 json_schema: dict | None = None) -> LLMResponse:
+        torch = self.torch
+        torch.manual_seed(self.seed)
+        chat = to_chat_messages(messages, system)
+        ids = self.tokenizer.apply_chat_template(chat, add_generation_prompt=True,
+                                                 return_tensors="pt").to(self.device)
+        t0 = time.perf_counter()
+        with torch.no_grad():
+            out = self.net.generate(ids, max_new_tokens=self.max_new_tokens, do_sample=False,
+                                    pad_token_id=self.tokenizer.eos_token_id)
+        new = out[0, ids.shape[1]:]
+        text = self.tokenizer.decode(new, skip_special_tokens=True)
+        return LLMResponse(text=text, tool_calls=[], model=self.model,
+                           thinking_level=self.thinking_level,
+                           latency_s=round(time.perf_counter() - t0, 3),
+                           input_tokens=int(ids.shape[1]), output_tokens=int(new.shape[0]))
+
+    def describe(self) -> dict:
+        return {"model": self.model, "backend": "transformers+peft", "base": self.base_model,
+                "adapter_dir": self.adapter_dir, "device": self.device}
