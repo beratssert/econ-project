@@ -81,3 +81,18 @@ def test_evaluation_markdown_table():
                        "fine_tuned": {"metrics": {"invalid_tool_call_rate": 0.0},
                                       "reproducibility": {"same_state_rate": 1.0}}})
     assert "| Hatalı araç çağrısı oranı | 25.0% | 0.0% |" in md
+
+
+def test_balanced_subset_keeps_exam_and_caps_similar():
+    import importlib.util
+    from pathlib import Path
+
+    p = Path(__file__).parent.parent / "scripts" / "evaluate_models.py"
+    spec = importlib.util.spec_from_file_location("ev2", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    qs = [{"set": "exam", "scenario": "catch_up"}] * 2 + \
+        [{"set": "similar", "scenario": "catch_up"}] * 5 + \
+        [{"set": "similar", "scenario": "macro_context"}] * 3
+    out = mod.balanced(qs, 2)
+    assert len(out) == 2 + 2 + 2 and len(mod.balanced(qs, 0)) == len(qs)

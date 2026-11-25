@@ -55,6 +55,21 @@ def load_questions(sets: list[str]) -> list[dict]:
     return rows
 
 
+def balanced(questions: list[dict], per_scenario: int) -> list[dict]:
+    """All exam questions plus the first `per_scenario` similar questions of each scenario."""
+    if per_scenario <= 0:
+        return questions
+    seen: dict[str, int] = {}
+    out = []
+    for q in questions:
+        if q["set"] != "exam":
+            seen[q["scenario"]] = seen.get(q["scenario"], 0) + 1
+            if seen[q["scenario"]] > per_scenario:
+                continue
+        out.append(q)
+    return out
+
+
 def markdown(results: dict) -> str:
     models = list(results)
     lines = ["| Metrik | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
@@ -75,12 +90,14 @@ def main(argv=None) -> int:
     ap.add_argument("--sets", default="exam,similar")
     ap.add_argument("--repeats", type=int, default=2, help="repeats of the exam questions")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--per-scenario", type=int, default=4,
+                    help="questions per scenario from the similar set (0 = all)")
     args = ap.parse_args(argv)
     sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
     from ask import build_harness, make_client
 
     cfg = load_model_config()
-    questions = load_questions(args.sets.split(","))[: args.limit]
+    questions = balanced(load_questions(args.sets.split(",")), args.per_scenario)[: args.limit]
     results = {}
     for name in args.models.split(","):
         base_only = name == "base"
