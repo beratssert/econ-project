@@ -165,3 +165,33 @@ def test_macro_period_mode_with_fx_relationship(svc):
     assert out["snapshot_at_end"]["as_of"] <= CUT
     snap = svc.call("get_macro_context", as_of=CUT)
     assert "values" in snap
+
+
+def test_mcp_publishes_question_answering_parameters(svc):
+    import asyncio
+
+    from mcp import Client
+
+    from bist_harness.mcp_server.server import build_server
+
+    async def run():
+        async with Client(build_server(svc)) as client:
+            tools = await client.list_tools()
+            res = await client.call_tool("rank_sector_relative_strength", {
+                "as_of": CUT, "peers": ["AKBNK", "GARAN", "ISCTR"]})
+            return {t.name: t.input_schema for t in tools.tools}, res
+
+    schemas, res = asyncio.run(run())
+    expect = {
+        "rank_sector_relative_strength": {"peers", "window", "as_of"},
+        "run_backtest": {"strategy", "peers", "horizons", "min_gap"},
+        "test_weekday_pattern": {"condition_days", "outcome_days", "oos_start", "oos_end"},
+        "detect_reversal_events": {"start", "end", "horizons", "condition_sets"},
+        "get_fundamental_metrics": {"start", "end"},
+        "calculate_fundamental_change": {"start", "end", "include_price_reaction"},
+        "get_macro_context": {"start", "end", "ticker"},
+    }
+    for tool, params in expect.items():
+        assert params <= set(schemas[tool]["properties"]), tool
+    assert len(schemas) == 15
+    assert res.structured_content["mode"] == "peer_group" and not res.is_error
