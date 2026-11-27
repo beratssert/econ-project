@@ -96,3 +96,32 @@ def test_balanced_subset_keeps_exam_and_caps_similar():
         [{"set": "similar", "scenario": "macro_context"}] * 3
     out = mod.balanced(qs, 2)
     assert len(out) == 2 + 2 + 2 and len(mod.balanced(qs, 0)) == len(qs)
+
+
+def test_rebuild_from_traces_and_like_for_like_table(svc, tmp_path, monkeypatch):
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    from bist_harness.qa.trace import write_trace
+
+    p = Path(__file__).parent.parent / "scripts" / "evaluate_models.py"
+    spec = importlib.util.spec_from_file_location("ev3", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    q = "Bankalarda geride kalan?"
+    monkeypatch.setattr(mod, "OUT", tmp_path)
+    monkeypatch.setattr(mod, "load_questions", lambda sets: [
+        {"set": "exam", "question": q, "label": "S1", "scenario": "catch_up",
+         "reference_plan": json.loads(GOOD)}])
+    for name, reps in (("base", 1), ("fine_tuned", 2)):
+        for r in range(reps):
+            write_trace(_trace(svc, fake_llm(), q),
+                        tmp_path / "eval_traces" / name / f"exam_S1_r{r}.json")
+    res = mod.rebuild_from_traces(["base", "fine_tuned"], ["exam"])
+    assert res["fine_tuned"]["metrics"]["n_runs"] == 2
+    assert res["base"]["common_subset"]["n_runs"] == 1
+    assert res["fine_tuned"]["common_subset"]["n_runs"] == 1
+    mod.write_outputs(res)
+    md = (tmp_path / "evaluation.md").read_text()
+    assert md.startswith("## Like-for-like: the 1 runs") and "## All runs" in md

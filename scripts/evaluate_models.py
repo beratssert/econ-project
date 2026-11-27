@@ -84,6 +84,65 @@ def markdown(results: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def rows_from_traces(name: str, questions: list[dict]) -> tuple[list[dict], dict]:
+    """Metrics re-derived from the saved trace files of one model."""
+    refs = {q["question"]: q for q in questions}
+    rows, groups = [], defaultdict(list)
+    for path in sorted((OUT / "eval_traces" / name).glob("*.json")):
+        trace = json.loads(path.read_text())
+        q = refs.get(trace["question"])
+        if q is None:
+            continue
+        row = trace_metrics(trace, q["reference_plan"])
+        row.update({"set": q["set"], "repeat": int(path.stem.rsplit("_r", 1)[1]),
+                    "file": path.name})
+        rows.append(row)
+        groups[trace["question"]].append(trace)
+    return rows, groups
+
+
+def rebuild_from_traces(models: list[str], sets: list[str]) -> dict:
+    """evaluation.json from trace files, with a like-for-like table on the runs both models
+    completed (same question and repeat index)."""
+    questions = load_questions(sets)
+    per_model = {m: rows_from_traces(m, questions) for m in models}
+    results = {}
+    for m, (rows, groups) in per_model.items():
+        if not rows:
+            continue
+        traces = next(iter(groups.values()))
+        results[m] = {"model": traces[0]["model"], "metrics": aggregate(rows),
+                      "by_set": {s: aggregate([r for r in rows if r["set"] == s])
+                                 for s in sets},
+                      "reproducibility": reproducibility(groups), "rows": rows}
+    if len(results) > 1:
+        keys = [{(r["question"], r["repeat"]) for r in results[m]["rows"]} for m in results]
+        common = set.intersection(*keys)
+        for m in results:
+            sub = [r for r in results[m]["rows"] if (r["question"], r["repeat"]) in common]
+            groups = per_model[m][1]
+            results[m]["common_subset"] = {
+                "n_runs": len(sub), "metrics": aggregate(sub),
+                "reproducibility": reproducibility(
+                    {q: ts for q, ts in groups.items() if any(q == c[0] for c in common)})}
+    return results
+
+
+def write_outputs(results: dict) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "evaluation.json").write_text(json.dumps(results, ensure_ascii=False, indent=2,
+                                                    default=str) + "\n")
+    md = ["## All runs\n", markdown(results)]
+    if all("common_subset" in v for v in results.values()) and len(results) > 1:
+        common = {m: {"metrics": v["common_subset"]["metrics"],
+                      "reproducibility": v["common_subset"]["reproducibility"]}
+                  for m, v in results.items()}
+        n = next(iter(results.values()))["common_subset"]["n_runs"]
+        md = [f"## Like-for-like: the {n} runs both models completed\n", markdown(common),
+              "\n", *md]
+    (OUT / "evaluation.md").write_text("".join(md))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="base,fine_tuned")
@@ -92,7 +151,14 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--per-scenario", type=int, default=4,
                     help="questions per scenario from the similar set (0 = all)")
+    ap.add_argument("--from-traces", action="store_true",
+                    help="recompute evaluation.{json,md} from saved traces, no model calls")
     args = ap.parse_args(argv)
+    if args.from_traces:
+        results = rebuild_from_traces(args.models.split(","), args.sets.split(","))
+        write_outputs(results)
+        print((OUT / "evaluation.md").read_text())
+        return 0
     sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
     from ask import build_harness, make_client
 
