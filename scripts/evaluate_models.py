@@ -101,7 +101,7 @@ def main(argv=None) -> int:
     results = {}
     for name in args.models.split(","):
         base_only = name == "base"
-        client_args = argparse.Namespace(backend="ollama", model=None, adapter=None,
+        client_args = argparse.Namespace(backend="llamacpp", model=None, adapter=None,
                                          base_only=base_only)
         llm = make_client(client_args, cfg)
         harness = build_harness(llm)

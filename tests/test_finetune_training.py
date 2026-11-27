@@ -49,9 +49,8 @@ def test_bundle_contains_everything_the_notebook_needs(tmp_path):
     assert "bist_finetune_bundle.zip" in src and "train_qlora.py" in src
 
 
-def test_modelfile_is_deterministic_and_uses_adapter():
-    mod = load(ROOT / "scripts" / "build_ollama_model.py", "bom")
-    text = mod.modelfile("qwen2.5:7b-instruct-q4_K_M", "/x/adapter.gguf",
-                         {"temperature": 0.0, "seed": 481, "num_ctx": 8192})
-    assert text.splitlines()[:2] == ["FROM qwen2.5:7b-instruct-q4_K_M", "ADAPTER /x/adapter.gguf"]
-    assert "PARAMETER temperature 0.0" in text and "PARAMETER seed 481" in text
+def test_server_command_is_local_and_loads_the_adapter():
+    mod = load(ROOT / "scripts" / "serve_local_model.py", "serve")
+    cmd = mod.server_command("/b/base.gguf", "/a/adapter.gguf", "http://127.0.0.1:8081", 8192)
+    assert cmd[:5] == ["llama-server", "-m", "/b/base.gguf", "--lora", "/a/adapter.gguf"]
+    assert cmd[cmd.index("--host") + 1] == "127.0.0.1" and cmd[cmd.index("--port") + 1] == "8081"

@@ -43,7 +43,7 @@ def main(argv=None) -> int:
     from ask import build_harness, log, make_client
 
     cfg = load_model_config()
-    llm = make_client(argparse.Namespace(backend="ollama", model=None, adapter=None,
+    llm = make_client(argparse.Namespace(backend="llamacpp", model=None, adapter=None,
                                          base_only=args.base_only), cfg)
     harness = build_harness(llm)
     info = model_info(llm, cfg, adapter=not args.base_only)

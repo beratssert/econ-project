@@ -10,8 +10,12 @@ adapter:
   path: finetune/adapter/adapter_model.safetensors
   config: finetune/adapter/adapter_config.json
   format: safetensors (PEFT LoRA)
-ollama:
-  model: bist-qa          # built by scripts/build_ollama_model.py (base + adapter)
+  gguf: finetune/adapter/adapter.gguf   # llama.cpp convert_lora_to_gguf.py output
+llamacpp:                 # default runtime: base GGUF + LoRA adapter applied at run time
+  model: bist-qa
+  host: http://127.0.0.1:8081
+  base_gguf: qwen2.5:7b-instruct-q4_K_M   # the Ollama-downloaded GGUF of the base model
+ollama:                   # base model only (Ollama 0.40 no longer loads LoRA adapters)
   base_only_model: qwen2.5:7b-instruct-q4_K_M
   host: http://127.0.0.1:11434
 generation:

@@ -132,3 +132,33 @@ def test_hf_client_runs_greedy_with_adapter(monkeypatch):
     assert calls["tok_offline"] and calls["model_offline"] and calls["adapter"] == "adapter/"
     assert calls["do_sample"] is False and calls["seed"] == 481
     assert calls["chat"][0] == {"role": "system", "content": "s"}
+
+
+def test_llamacpp_client_switches_adapter_and_sends_schema():
+    from bist_harness.llm.local import LlamaCppClient
+
+    sent = []
+
+    def post(url, json, timeout):
+        sent.append((url, json))
+        return FakeResp({"choices": [{"message": {"content": "{}"}}],
+                         "usage": {"prompt_tokens": 9, "completion_tokens": 2}})
+
+    def get(url, timeout):
+        return FakeResp({"model_path": "/b.gguf", "build_info": "b1"} if url.endswith("props")
+                        else [{"id": 0, "path": "/a.gguf", "scale": 1.0}])
+
+    ft = LlamaCppClient("bist-qa", http_post=post, http_get=get)
+    base = LlamaCppClient("base", lora_scale=0.0, http_post=post, http_get=get)
+    r = ft.generate("q", system="s", json_schema={"type": "object"})
+    base.generate("q")
+    assert r.input_tokens == 9 and not r.cached and ft.cache is None
+    url, p = sent[0]
+    assert url == "http://127.0.0.1:8081/v1/chat/completions"
+    assert p["lora"] == [{"id": 0, "scale": 1.0}] and sent[1][1]["lora"][0]["scale"] == 0.0
+    assert p["temperature"] == 0.0 and p["seed"] == 481 and p["cache_prompt"] is False
+    assert p["response_format"]["json_schema"]["schema"] == {"type": "object"}
+    d = ft.describe()
+    assert d["base_gguf"] == "/b.gguf" and d["lora_adapters"] == ["/a.gguf"]
+    with pytest.raises(LocalModelError, match="non-local"):
+        LlamaCppClient("m", host="http://8.8.8.8:8081")

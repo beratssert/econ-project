@@ -2,10 +2,11 @@
 
     python scripts/ask.py "THYAO'da ... örüntü var mı?"
     python scripts/ask.py --question-file q.txt --label S2 --out traces/live.json
-    python scripts/ask.py --base-only "..."          # the base model without the adapter
+    python scripts/ask.py --base-only "..."          # same server, adapter switched off
     python scripts/ask.py --backend hf --adapter finetune/adapter "..."
 
-Runs fully offline: Ollama on localhost (default) or Hugging Face + PEFT from the local cache.
+Runs fully offline: llama.cpp on localhost with the LoRA adapter applied at run time (default;
+start it with scripts/serve_local_model.py), or Hugging Face + PEFT from the local cache.
 The same code path is used for the prepared traces and for a live question.
 """
 
@@ -35,12 +36,19 @@ def make_client(args, cfg: dict):
         adapter = None if args.base_only else (args.adapter or str(
             PROJECT_ROOT / Path(cfg["adapter"]["path"]).parent))
         return HFAdapterClient(cfg["base_model"]["name"], adapter, seed=gen["seed"])
-    from bist_harness.llm.local import OllamaClient
+    if args.backend == "ollama":
+        from bist_harness.llm.local import OllamaClient
 
-    name = args.model or (cfg["ollama"]["base_only_model"] if args.base_only
-                          else cfg["ollama"]["model"])
-    return OllamaClient(name, host=cfg["ollama"]["host"], temperature=gen["temperature"],
-                        seed=gen["seed"], num_ctx=gen["num_ctx"])
+        return OllamaClient(args.model or cfg["ollama"]["base_only_model"],
+                            host=cfg["ollama"]["host"], temperature=gen["temperature"],
+                            seed=gen["seed"], num_ctx=gen["num_ctx"])
+    from bist_harness.llm.local import LlamaCppClient
+
+    lc = cfg["llamacpp"]
+    return LlamaCppClient(f"{cfg['base_model']['name']} (Q4_K_M)" if args.base_only
+                          else lc["model"], host=lc["host"],
+                          lora_scale=0.0 if args.base_only else 1.0,
+                          temperature=gen["temperature"], seed=gen["seed"])
 
 
 def build_harness(llm, use_rag: bool = True):
@@ -67,8 +75,8 @@ def main(argv=None) -> int:
     ap.add_argument("question", nargs="?")
     ap.add_argument("--question-file")
     ap.add_argument("--label", help="scenario label stored in the trace (e.g. S1)")
-    ap.add_argument("--backend", choices=("ollama", "hf"), default="ollama")
-    ap.add_argument("--model", help="Ollama model name (default from config)")
+    ap.add_argument("--backend", choices=("llamacpp", "ollama", "hf"), default="llamacpp")
+    ap.add_argument("--model", help="Ollama model name (--backend ollama, base model only)")
     ap.add_argument("--adapter", help="adapter directory for --backend hf")
     ap.add_argument("--base-only", action="store_true", help="run the base model, no adapter")
     ap.add_argument("--no-rag", action="store_true")

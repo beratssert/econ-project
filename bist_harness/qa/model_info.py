@@ -38,6 +38,8 @@ def model_info(client, cfg: dict | None = None, adapter: bool = True) -> dict:
         "base_source": base.get("source"),
         "adapter_path": cfg["adapter"]["path"] if adapter else None,
         "adapter_sha256": sha256_file(adapter_path) if adapter else None,
+        "adapter_gguf_sha256": sha256_file(PROJECT_ROOT / cfg["adapter"]["gguf"])
+        if adapter and cfg["adapter"].get("gguf") else None,
         "fine_tuned": adapter,
         "runtime": described,
     }

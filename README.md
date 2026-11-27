@@ -82,21 +82,27 @@ experiments are kept as an earlier stage and are not part of the final system.
 
 ```bash
 # one-time setup (macOS, Apple Silicon; ~5 GB)
-brew install ollama && brew services start ollama
-ollama pull qwen2.5:7b-instruct-q4_K_M                 # base model (Qwen2.5-7B-Instruct, Q4_K_M)
-# adapter: unzip bist_adapter.zip into finetune/adapter/ (adapter_model.safetensors)
+brew install ollama llama.cpp && brew services start ollama
+ollama pull qwen2.5:7b-instruct-q4_K_M                 # base model GGUF (Qwen2.5-7B-Instruct, Q4_K_M)
+# adapter: unzip bist_adapter.zip into finetune/ (-> finetune/adapter/adapter_model.safetensors)
 git clone --depth 1 https://github.com/ggml-org/llama.cpp ~/llama.cpp
-.venv/bin/pip install -r ~/llama.cpp/requirements/requirements-convert_lora_to_gguf.txt
-.venv/bin/python scripts/build_ollama_model.py         # adapter -> GGUF LoRA -> ollama model bist-qa
+python3.11 -m venv ~/llama.cpp/.venv
+~/llama.cpp/.venv/bin/pip install -r ~/llama.cpp/requirements/requirements-convert_lora_to_gguf.txt
+
+# serve (own terminal): adapter -> GGUF LoRA once, then llama-server on 127.0.0.1:8081
+.venv/bin/python scripts/serve_local_model.py
 
 # ask (offline; prints the answer, saves the full trace under traces/live/)
 .venv/bin/python scripts/ask.py "THYAO'da 01.01.2024 – 31.12.2025 döneminde ... örüntüsü var mı?"
-.venv/bin/python scripts/ask.py --base-only "..."     # same question, base model without adapter
+.venv/bin/python scripts/ask.py --base-only "..."     # same server and weights, adapter switched off
 
 .venv/bin/python scripts/run_traces.py                 # the five announcement questions -> traces/
 .venv/bin/python scripts/evaluate_models.py            # base vs fine-tuned -> reports/local_llm/
 .venv/bin/python scripts/build_submission.py && .venv/bin/python scripts/verify_submission.py
 ```
+
+Ollama 0.40 no longer loads LoRA adapters, so llama.cpp applies the delivered adapter at run time
+on the base GGUF that Ollama downloaded; `--backend ollama` still runs the base model alone.
 
 Fine-tuning data and training (GPU, Kaggle or Colab T4):
 

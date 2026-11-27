@@ -1,6 +1,8 @@
 """Local model clients: no cloud API, no response cache.
 
-`OllamaClient` talks to an Ollama server on this machine only (localhost); a non-local host is
+`LlamaCppClient` (base GGUF + LoRA adapter at run time, the default) and `OllamaClient` (base
+model only: Ollama 0.40 no longer loads LoRA adapters) talk to servers on this machine only
+(localhost); a non-local host is
 refused, so the delivered system cannot reach a cloud model by configuration. Responses are
 never cached: every call is a real generation, which keeps the trace honest (the same question
 asked twice runs the model twice). Temperature 0 and a fixed seed make runs repeatable.
@@ -106,6 +108,71 @@ class OllamaClient:
                 "quantization": details.get("quantization_level"),
                 "modified_at": data.get("modified_at"),
                 "adapter": "ADAPTER" in (data.get("modelfile") or "")}
+
+
+class LlamaCppClient:
+    """Chat completions from a local llama.cpp server running the base GGUF with the LoRA
+    adapter loaded (`llama-server -m <base.gguf> --lora adapter.gguf`).
+
+    The adapter is applied at run time, so the delivered adapter file is exactly what runs.
+    `lora_scale=0` switches the adapter off per request: the base model on the same weights
+    and runtime, for a like-for-like base vs fine-tuned comparison.
+    """
+
+    supports_json_schema = True
+    thinking_level = "none"
+
+    def __init__(self, model: str, host: str = "http://127.0.0.1:8081",
+                 lora_scale: float = 1.0, temperature: float = 0.0, seed: int = DEFAULT_SEED,
+                 max_tokens: int = 1024, timeout_s: float = 900.0,
+                 http_post: HttpPost | None = None, http_get: HttpPost | None = None):
+        self.model = model
+        self.host = assert_local(host.rstrip("/"))
+        self.lora_scale = lora_scale
+        self.temperature, self.seed, self.max_tokens = temperature, seed, max_tokens
+        self.timeout_s = timeout_s
+        self._post = http_post or requests.post
+        self._get = http_get or requests.get
+        self.cache = None  # never cached
+
+    def generate(self, messages: Sequence[Message] | str, system: str | None = None,
+                 tools: Sequence[ToolSpec] | None = None, run_id: str = "default",
+                 repeat_idx: int = 0, use_cache: bool = False,
+                 json_schema: dict | None = None) -> LLMResponse:
+        payload: dict[str, Any] = {
+            "messages": to_chat_messages(messages, system), "temperature": self.temperature,
+            "seed": self.seed, "top_k": 1, "top_p": 1.0, "max_tokens": self.max_tokens,
+            "cache_prompt": False, "lora": [{"id": 0, "scale": self.lora_scale}]}
+        if json_schema is not None:
+            payload["response_format"] = {"type": "json_schema",
+                                          "json_schema": {"schema": json_schema}}
+        t0 = time.perf_counter()
+        try:
+            resp = self._post(f"{self.host}/v1/chat/completions", json=payload,
+                              timeout=self.timeout_s)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as exc:
+            raise LocalModelError(f"local model call failed: {exc}") from exc
+        usage = data.get("usage") or {}
+        return LLMResponse(text=data["choices"][0]["message"].get("content") or "",
+                           tool_calls=[], model=self.model, thinking_level=self.thinking_level,
+                           latency_s=round(time.perf_counter() - t0, 3),
+                           input_tokens=int(usage.get("prompt_tokens") or 0),
+                           output_tokens=int(usage.get("completion_tokens") or 0))
+
+    def describe(self) -> dict:
+        out = {"model": self.model, "backend": "llama.cpp (llama-server)", "host": self.host,
+               "lora_scale": self.lora_scale}
+        try:
+            props = self._get(f"{self.host}/props", timeout=30).json()
+            loras = self._get(f"{self.host}/lora-adapters", timeout=30).json()
+        except (requests.RequestException, ValueError) as exc:
+            return {**out, "error": str(exc)}
+        out.update({"base_gguf": props.get("model_path"),
+                    "build": props.get("build_info"),
+                    "lora_adapters": [a.get("path") for a in loras]})
+        return out
 
 
 class HFAdapterClient:
