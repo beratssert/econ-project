@@ -1,0 +1,564 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "fc85436f9b99",
+  "scenario": "weekday_pattern",
+  "question": "ECILC'de 1 Ocak 2024 – 30 Haziran 2025 döneminde 'Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 1 Temmuz 2025 – 10 Eylül 2026 döneminde de devam ediyor mu?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (scenario-weekday) Senaryo 2: haftanın günü ve çok günlü örüntüler: Araç: test_weekday_pattern(ticker, start, end, condition_days, condition_sign, outcome_days, outcome_sign, oos_start, oos_end). Örneklem içi ve örneklem dışı sonuçlar ayrı verilir: gerçekleşme sayısı, ortalama ve medyan getiri, koşulsuz getiriyle fark, işlem maliyeti sonrası getiri. 32 olası haftalık işaret örüntüsü olduğundan çoklu test riski vardır; örüntü kararsızsa açıkça söylenir.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (data-coverage) Veri kapsamı ve sınırlamalar: Bilançolar TMS 29 ile tutarlı 2024Q4–2026Q2 dönemi için 14 hisse (TUPRS, ASELS, BIMAS, MGROS, THYAO, PGSUS, EREGL, TCELL, TTKOM, FROTO, TOASO, ARCLK, CCOLA, AKBNK) için girilmiştir; MAVI dahil diğer hisselerde bilanço yoktur. 2024 içindeki açıklamalar veri setinde yoktur. Haberler yalnız KAP bildirim meta verisidir. Fiyatlar nominal TL'dir; yüksek enflasyon ham getirileri şişirir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "ECILC'de 1 Ocak 2024 – 30 Haziran 2025 döneminde 'Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 1 Temmuz 2025 – 10 Eylül 2026 döneminde de devam ediyor mu?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: ECILC'de 1 Ocak 2024 – 30 Haziran 2025 döneminde 'Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 1 Temmuz 2025 – 10 Eylül 2026 döneminde de devam ediyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=ECILC, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] test_weekday_pattern(ticker=ECILC, start=2024-01-01, end=2025-06-30, condition_days=['Mon', 'Tue', 'Wed'], condition_sign=up, outcome_days=['Thu', 'Fri'], outcome_sign=up, oos_start=2025-07-01, oos_end=2026-09-10) -> {\"ticker\":\"ECILC\",\"mode\":\"sequence\",\"pattern\":\"Mon-Tue-Wed up, then Thu-Fri up\",\"in_sample\":{\"start\":\"2024-01-01\",\"end\":\"2025-06-30\",\"n_full_weeks\":63,\"n_condition_weeks\":4,\"n_pattern_realized\":2,\"realization_rate_pct\":50.0,\"conditional\":{\"n\":4,\"mean_pct\":-1.1,\"median_pct\":0.1},\"unconditional\":{\"n\":63,\"mean_pct\":1.4,\"median_pct\":0.9},\"unconditional_hit_rate_pct\":63.49,\"diff_mean_vs_unconditional_pct\":-2.5,\"conditional_mean_after_cost_pct\":-1.6,\"p_value_vs_other_weeks\":0.1349,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"cost_round_trip_pct\":0.5,\"n_sign_patterns_in_family\":32,\"out_of_sample\":{\"start\":\"2025-07-01\",\"end\":\"2026-09-10\",\"n_full_weeks\":52,\"n_condition_weeks\":8,\"n_pattern_realized\":6,\"realization_rate_pct\":75.0,\"conditional\":{\"n\":8,\"mean_pct\":2.5,\"median_pct\":3.2},\"unconditional\":{\"n\":52,\"mean_pct\":0.62,\"median_pct\":0.35},\"unconditional_hit_rate_pct\":51.92,\"diff_mean_vs_unconditional_pct\":1.88,\"conditional_mean_after_cost_pct\":2.0,\"p_value_vs_other_weeks\":0.2259,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"verdict\":\"INSUFFICIENT_DATA\"}\n[E3] check_data_quality(ticker=ECILC, as_of=2026-09-10, analysis_id=fc85436f9b99) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E2] örüntü kararı: INSUFFICIENT_DATA\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (scenario-weekday) Senaryo 2: haftanın günü ve çok günlü örüntüler: Araç: test_weekday_pattern(ticker, start, end, condition_days, condition_sign, outcome_days, outcome_sign, oos_start, oos_end). Örneklem içi ve örneklem dışı sonuçlar ayrı verilir: gerçekleşme sayısı, ortalama ve medyan getiri, koşulsuz getiriyle fark, işlem maliyeti sonrası getiri. 32 olası haftalık işaret örüntüsü olduğundan çoklu test riski vardır; örüntü kararsızsa açıkça söylenir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "ECILC'de 1 Ocak 2024 – 30 Haziran 2025 döneminde 'Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 1 Temmuz 2025 – 10 Eylül 2026 döneminde de devam ediyor mu?"
+        }
+      ],
+      "response": "{\"scenario\": \"weekday_pattern\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"ECILC\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"test_weekday_pattern\", \"arguments\": {\"ticker\": \"ECILC\", \"start\": \"2024-01-01\", \"end\": \"2025-06-30\", \"condition_days\": [\"Mon\", \"Tue\", \"Wed\"], \"condition_sign\": \"up\", \"outcome_days\": [\"Thu\", \"Fri\"], \"outcome_sign\": \"up\", \"oos_start\": \"2025-07-01\", \"oos_end\": \"2026-09-10\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:48:32.435+00:00",
+      "finished_at": "2026-11-27T13:49:04.013+00:00",
+      "latency_s": 31.578,
+      "input_tokens": 1617,
+      "output_tokens": 169,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (data-coverage) Veri kapsamı ve sınırlamalar: Bilançolar TMS 29 ile tutarlı 2024Q4–2026Q2 dönemi için 14 hisse (TUPRS, ASELS, BIMAS, MGROS, THYAO, PGSUS, EREGL, TCELL, TTKOM, FROTO, TOASO, ARCLK, CCOLA, AKBNK) için girilmiştir; MAVI dahil diğer hisselerde bilanço yoktur. 2024 içindeki açıklamalar veri setinde yoktur. Haberler yalnız KAP bildirim meta verisidir. Fiyatlar nominal TL'dir; yüksek enflasyon ham getirileri şişirir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: ECILC'de 1 Ocak 2024 – 30 Haziran 2025 döneminde 'Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 1 Temmuz 2025 – 10 Eylül 2026 döneminde de devam ediyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=ECILC, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] test_weekday_pattern(ticker=ECILC, start=2024-01-01, end=2025-06-30, condition_days=['Mon', 'Tue', 'Wed'], condition_sign=up, outcome_days=['Thu', 'Fri'], outcome_sign=up, oos_start=2025-07-01, oos_end=2026-09-10) -> {\"ticker\":\"ECILC\",\"mode\":\"sequence\",\"pattern\":\"Mon-Tue-Wed up, then Thu-Fri up\",\"in_sample\":{\"start\":\"2024-01-01\",\"end\":\"2025-06-30\",\"n_full_weeks\":63,\"n_condition_weeks\":4,\"n_pattern_realized\":2,\"realization_rate_pct\":50.0,\"conditional\":{\"n\":4,\"mean_pct\":-1.1,\"median_pct\":0.1},\"unconditional\":{\"n\":63,\"mean_pct\":1.4,\"median_pct\":0.9},\"unconditional_hit_rate_pct\":63.49,\"diff_mean_vs_unconditional_pct\":-2.5,\"conditional_mean_after_cost_pct\":-1.6,\"p_value_vs_other_weeks\":0.1349,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"cost_round_trip_pct\":0.5,\"n_sign_patterns_in_family\":32,\"out_of_sample\":{\"start\":\"2025-07-01\",\"end\":\"2026-09-10\",\"n_full_weeks\":52,\"n_condition_weeks\":8,\"n_pattern_realized\":6,\"realization_rate_pct\":75.0,\"conditional\":{\"n\":8,\"mean_pct\":2.5,\"median_pct\":3.2},\"unconditional\":{\"n\":52,\"mean_pct\":0.62,\"median_pct\":0.35},\"unconditional_hit_rate_pct\":51.92,\"diff_mean_vs_unconditional_pct\":1.88,\"conditional_mean_after_cost_pct\":2.0,\"p_value_vs_other_weeks\":0.2259,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"verdict\":\"INSUFFICIENT_DATA\"}\n[E3] check_data_quality(ticker=ECILC, as_of=2026-09-10, analysis_id=fc85436f9b99) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E2] örüntü kararı: INSUFFICIENT_DATA\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E2] ECILC için test edilen örüntü: Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş. Örneklem içi (2024-01-01 – 2025-06-30): 63 tam haftanın 4 tanesinde koşul gerçekleşti, bunların 2 tanesinde beklenen yön geldi (%50). Koşullu ortalama getiri %-1,1, medyan %0,1; koşulsuz ortalama %1,4, fark -2,5 puan; maliyet sonrası koşullu ortalama %-1,6; p = 0,1349 (Bonferroni 1). Örneklem dışı (2025-07-01 – 2026-09-10): 52 tam haftanın 8 tanesinde koşul gerçekleşti, bunların 6 tanesinde beklenen yön geldi (%75). Koşullu ortalama getiri %2,5, medyan %3,2; koşulsuz ortalama %0,62, fark 1,88 puan; maliyet sonrası koşullu ortalama %2; p = 0,2259 (Bonferroni 1). İşlem maliyeti gidiş-dönüş %0,5 varsayıldı. Bir haftanın 32 olası yükseliş/düşüş dizisi olduğundan çoklu test riski yüksektir; aranarak bulunan bir örüntü şans eseri olabilir. Gerçekleşme sayısı az olduğu için sonuçlar güvenilir değil. Karar: yeterli gözlem yok. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: INVESTIGATE",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:49:04.119+00:00",
+      "finished_at": "2026-11-27T13:50:00.918+00:00",
+      "latency_s": 56.799,
+      "input_tokens": 1619,
+      "output_tokens": 457,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 15.6103
+        },
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 4.8422
+        },
+        {
+          "id": "scenario-weekday",
+          "title": "Senaryo 2: haftanın günü ve çok günlü örüntüler",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 4.3503
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 15.6103
+        },
+        {
+          "id": "data-coverage",
+          "title": "Veri kapsamı ve sınırlamalar",
+          "source": "reports/final_report.md",
+          "score": 6.0447
+        },
+        {
+          "id": "rule-incomplete",
+          "title": "Tamamlanmamış ileri getiri pencereleri",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 5.2201
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "weekday_pattern",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "ECILC",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "test_weekday_pattern",
+        "arguments": {
+          "ticker": "ECILC",
+          "start": "2024-01-01",
+          "end": "2025-06-30",
+          "condition_days": [
+            "Mon",
+            "Tue",
+            "Wed"
+          ],
+          "condition_sign": "up",
+          "outcome_days": [
+            "Thu",
+            "Fri"
+          ],
+          "outcome_sign": "up",
+          "oos_start": "2025-07-01",
+          "oos_end": "2026-09-10"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:49:04.014+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:49:04.015+00:00",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "test_weekday_pattern",
+      "arguments": {
+        "ticker": "ECILC",
+        "start": "2024-01-01",
+        "end": "2025-06-30",
+        "condition_days": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "condition_sign": "up",
+        "outcome_days": [
+          "Thu",
+          "Fri"
+        ],
+        "outcome_sign": "up",
+        "oos_start": "2025-07-01",
+        "oos_end": "2026-09-10"
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:49:04.015+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2025-06-30",
+        "oos_start": "2025-07-01",
+        "oos_end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "ECILC",
+        "mode": "sequence",
+        "pattern": "Mon-Tue-Wed up, then Thu-Fri up",
+        "in_sample": {
+          "start": "2024-01-01",
+          "end": "2025-06-30",
+          "n_full_weeks": 63,
+          "n_condition_weeks": 4,
+          "n_pattern_realized": 2,
+          "realization_rate": 0.5,
+          "conditional": {
+            "n": 4,
+            "mean": -0.011021,
+            "median": 0.001032
+          },
+          "unconditional": {
+            "n": 63,
+            "mean": 0.013962,
+            "median": 0.008975
+          },
+          "unconditional_hit_rate": 0.634921,
+          "diff_mean_vs_unconditional": -0.024983,
+          "conditional_mean_after_cost": -0.016021,
+          "p_value_vs_other_weeks": 0.134933,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "cost_round_trip": 0.005,
+        "n_sign_patterns_in_family": 32,
+        "multiple_testing_note": "one of 32 possible up/down week patterns; a pattern found by searching needs Bonferroni p < 0.05",
+        "out_of_sample": {
+          "start": "2025-07-01",
+          "end": "2026-09-10",
+          "n_full_weeks": 52,
+          "n_condition_weeks": 8,
+          "n_pattern_realized": 6,
+          "realization_rate": 0.75,
+          "conditional": {
+            "n": 8,
+            "mean": 0.025008,
+            "median": 0.032013
+          },
+          "unconditional": {
+            "n": 52,
+            "mean": 0.006178,
+            "median": 0.00352
+          },
+          "unconditional_hit_rate": 0.519231,
+          "diff_mean_vs_unconditional": 0.01883,
+          "conditional_mean_after_cost": 0.020008,
+          "p_value_vs_other_weeks": 0.225887,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "verdict": "INSUFFICIENT_DATA",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:49:04.118+00:00",
+      "duration_s": 0.103
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "analysis_id": "fc85436f9b99"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:49:04.118+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:49:04.118+00:00",
+      "duration_s": 0.0001
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "test_weekday_pattern",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "ECILC",
+        "start": "2024-01-01",
+        "end": "2025-06-30",
+        "condition_days": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "condition_sign": "up",
+        "outcome_days": [
+          "Thu",
+          "Fri"
+        ],
+        "outcome_sign": "up",
+        "oos_start": "2025-07-01",
+        "oos_end": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "ECILC",
+        "mode": "sequence",
+        "pattern": "Mon-Tue-Wed up, then Thu-Fri up",
+        "in_sample": {
+          "start": "2024-01-01",
+          "end": "2025-06-30",
+          "n_full_weeks": 63,
+          "n_condition_weeks": 4,
+          "n_pattern_realized": 2,
+          "realization_rate_pct": 50.0,
+          "conditional": {
+            "n": 4,
+            "mean_pct": -1.1,
+            "median_pct": 0.1
+          },
+          "unconditional": {
+            "n": 63,
+            "mean_pct": 1.4,
+            "median_pct": 0.9
+          },
+          "unconditional_hit_rate_pct": 63.49,
+          "diff_mean_vs_unconditional_pct": -2.5,
+          "conditional_mean_after_cost_pct": -1.6,
+          "p_value_vs_other_weeks": 0.1349,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "cost_round_trip_pct": 0.5,
+        "n_sign_patterns_in_family": 32,
+        "out_of_sample": {
+          "start": "2025-07-01",
+          "end": "2026-09-10",
+          "n_full_weeks": 52,
+          "n_condition_weeks": 8,
+          "n_pattern_realized": 6,
+          "realization_rate_pct": 75.0,
+          "conditional": {
+            "n": 8,
+            "mean_pct": 2.5,
+            "median_pct": 3.2
+          },
+          "unconditional": {
+            "n": 52,
+            "mean_pct": 0.62,
+            "median_pct": 0.35
+          },
+          "unconditional_hit_rate_pct": 51.92,
+          "diff_mean_vs_unconditional_pct": 1.88,
+          "conditional_mean_after_cost_pct": 2.0,
+          "p_value_vs_other_weeks": 0.2259,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "verdict": "INSUFFICIENT_DATA"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "analysis_id": "fc85436f9b99"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "[E2] örüntü kararı: INSUFFICIENT_DATA"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E2] ECILC için test edilen örüntü: Pazartesi–Salı–Çarşamba yükseliş, ardından Perşembe–Cuma yükseliş. Örneklem içi (2024-01-01 – 2025-06-30): 63 tam haftanın 4 tanesinde koşul gerçekleşti, bunların 2 tanesinde beklenen yön geldi (%50). Koşullu ortalama getiri %-1,1, medyan %0,1; koşulsuz ortalama %1,4, fark -2,5 puan; maliyet sonrası koşullu ortalama %-1,6; p = 0,1349 (Bonferroni 1). Örneklem dışı (2025-07-01 – 2026-09-10): 52 tam haftanın 8 tanesinde koşul gerçekleşti, bunların 6 tanesinde beklenen yön geldi (%75). Koşullu ortalama getiri %2,5, medyan %3,2; koşulsuz ortalama %0,62, fark 1,88 puan; maliyet sonrası koşullu ortalama %2; p = 0,2259 (Bonferroni 1). İşlem maliyeti gidiş-dönüş %0,5 varsayıldı. Bir haftanın 32 olası yükseliş/düşüş dizisi olduğundan çoklu test riski yüksektir; aranarak bulunan bir örüntü şans eseri olabilir. Gerçekleşme sayısı az olduğu için sonuçlar güvenilir değil. Karar: yeterli gözlem yok. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: INVESTIGATE",
+  "analytical_state": "INVESTIGATE",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "INVESTIGATE",
+        "numbers_checked": 24,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:48:32.434+00:00",
+    "finished_at": "2026-11-27T13:50:00.922+00:00"
+  }
+}

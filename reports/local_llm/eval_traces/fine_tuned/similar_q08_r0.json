@@ -1,0 +1,1343 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "e3db675fa922",
+  "scenario": "catch_up",
+  "question": "BIMAS, MGROS, SOKM hisselerinden oluşan Gıda perakende grubunda son 10 işlem günü (2 Ocak 2026 itibarıyla) en zayıf kalan hisseyi bul. Geçmişte (1 Ocak 2025 sonrası) bu tür geride kalmalar 5 ve 20 işlem günü içinde kapandı mı? Yanlış pozitifleri de raporla.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (sector-retail-trade) Sektör: perakende: perakende, market, zincir mağaza (Retail Trade). Çalışma evreni: BIMAS, MGROS. Yalnız medyan için fiyat peer'ları: SOKM. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "BIMAS, MGROS, SOKM hisselerinden oluşan Gıda perakende grubunda son 10 işlem günü (2 Ocak 2026 itibarıyla) en zayıf kalan hisseyi bul. Geçmişte (1 Ocak 2025 sonrası) bu tür geride kalmalar 5 ve 20 işlem günü içinde kapandı mı? Yanlış pozitifleri de raporla."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: BIMAS, MGROS, SOKM hisselerinden oluşan Gıda perakende grubunda son 10 işlem günü (2 Ocak 2026 itibarıyla) en zayıf kalan hisseyi bul. Geçmişte (1 Ocak 2025 sonrası) bu tür geride kalmalar 5 ve 20 işlem günü içinde kapandı mı? Yanlış pozitifleri de raporla.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=BIMAS, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=MGROS, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=SOKM, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] rank_sector_relative_strength(as_of=2026-01-02, peers=['BIMAS', 'MGROS', 'SOKM'], window=10) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-01-02\",\"window\":10,\"window_start\":\"2025-12-18\",\"members\":[{\"ticker\":\"MGROS\",\"ret_pct\":-2.48,\"gap_vs_group_median_pct\":-0.21,\"loo_median_ret_pct\":-1.27,\"gap_vs_loo_median_pct\":-1.21,\"rel_xu100_pct\":-4.36,\"rank_from_bottom\":1},{\"ticker\":\"SOKM\",\"ret_pct\":-2.27,\"gap_vs_group_median_pct\":0.0,\"loo_median_ret_pct\":-1.38,\"gap_vs_loo_median_pct\":-0.9,\"rel_xu100_pct\":-4.15,\"rank_from_bottom\":2},{\"ticker\":\"BIMAS\",\"ret_pct\":-0.28,\"gap_vs_group_median_pct\":2.0,\"loo_median_ret_pct\":-2.38,\"gap_vs_loo_median_pct\":2.1,\"rel_xu100_pct\":-2.15,\"rank_from_bottom\":3}],\"group_median_ret_pct\":-2.27,\"sector_strong\":false,\"xu100_ret_pct\":1.87,\"most_lagging\":\"MGROS\",\"most_lagging_gap_pct\":-0.21,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E5] calculate_fundamental_change(ticker=BIMAS, as_of=2026-01-02) -> {\"ticker\":\"BIMAS\",\"as_of\":\"2026-01-02\",\"available\":true,\"available_from\":\"2025-11-11\",\"period_end\":\"2025-09-30\",\"fiscal_period\":\"2025Q3\",\"revenue_growth_ytd_pct\":4.69,\"ebitda_growth_ytd_pct\":49.35,\"net_income_growth_ytd_pct\":-39.07,\"ebitda_margin_change_pct\":1.67,\"net_margin_change_pct\":-1.58,\"roe_chg_pct\":1.66,\"net_debt_to_ebitda_chg\":-0.2963,\"current_ratio_chg\":0.0592,\"revenue_qoq\":0.2518,\"qoq_mixed_units\":true}\n[E6] calculate_fundamental_change(ticker=MGROS, as_of=2026-01-02) -> {\"ticker\":\"MGROS\",\"as_of\":\"2026-01-02\",\"available\":true,\"available_from\":\"2025-11-07\",\"period_end\":\"2025-09-30\",\"fiscal_period\":\"2025Q3\",\"revenue_growth_ytd_pct\":7.22,\"ebitda_growth_ytd_pct\":41.64,\"net_income_growth_ytd_pct\":-23.72,\"ebitda_margin_change_pct\":1.52,\"net_margin_change_pct\":-0.74,\"roe_chg_pct\":5.5,\"net_debt_to_ebitda_chg\":-0.3106,\"current_ratio_chg\":0.0304,\"revenue_qoq\":0.2448,\"qoq_mixed_units\":true}\n[E7] calculate_fundamental_change(ticker=SOKM, as_of=2026-01-02) -> {\"ticker\":\"SOKM\",\"as_of\":\"2026-01-02\",\"available\":false}\n[E8] get_macro_context(as_of=2026-01-02) -> {\"as_of\":\"2026-01-02\",\"values\":{\"usd_try\":42.8457,\"eur_try\":50.2859,\"policy_rate\":38.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":109.42,\"usd_try_chg_20d_pct\":1.12,\"eur_try_chg_20d_pct\":1.87,\"policy_rate_chg_3m\":-2.5,\"cpi_yoy\":31.0733,\"cpi_mom\":0.8665,\"real_policy_rate\":6.9267},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"easing\",\"hard_risk\":false}}\n[E9] run_backtest(strategy=catch_up, peers=['BIMAS', 'MGROS', 'SOKM'], start=2025-01-01, end=2026-01-02, window=10, horizons=[5, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"BIMAS\",\"MGROS\",\"SOKM\"],\"ticker\":null,\"start\":\"2025-01-01\",\"end\":\"2026-01-02\",\"window\":10,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":19,\"horizons\":{\"5\":{\"n_complete\":19,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":31.58,\"n_narrowed\":13,\"hit_rate_pct\":68.42,\"n_false_positive\":6,\"false_positive_rate_pct\":31.58,\"mean_rel_pct\":0.87,\"median_rel_pct\":1.07,\"mean_raw_after_cost_pct\":-0.09},\"20\":{\"n_complete\":19,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":31.58,\"n_narrowed\":9,\"hit_rate_pct\":47.37,\"n_false_positive\":10,\"false_positive_rate_pct\":52.63,\"mean_rel_pct\":0.84,\"median_rel_pct\":-0.45,\"mean_raw_after_cost_pct\":0.61}},\"recent_signals\":[{\"date\":\"2025-05-08\",\"ticker\":\"SOKM\",\"gap_pct\":-3.81,\"group_median_ret_pct\":6.05,\"sector_strong\":true,\"raw_5d_pct\":-2.34,\"rel_5d_pct\":-4.5,\"raw_20d_pct\":-9.51,\"rel_20d_pct\":-11.79},{\"date\":\"2025-06-10\",\"ticker\":\"SOKM\",\"gap_pct\":-4.94,\"group_median_ret_pct\":0.99,\"sector_strong\":true,\"raw_5d_pct\":-7.0,\"rel_5d_pct\":0.6,\"raw_20d_pct\":0.57,\"rel_20d_pct\":4.31},{\"date\":\"2025-07-30\",\"ticker\":\"SOKM\",\"gap_pct\":-3.25,\"group_median_ret_pct\":6.78,\"sector_strong\":true,\"raw_5d_pct\":2.36,\"rel_5d_pct\":1.45,\"raw_20d_pct\":9.11,\"rel_20d_pct\":11.88},{\"date\":\"2025-10-01\",\"ticker\":\"SOKM\",\"gap_pct\":-3.73,\"group_median_ret_pct\":4.16,\"sector_strong\":true,\"raw_5d_pct\":0.11,\"rel_5d_pct\":3.73,\"raw_20d_pct\":19.3,\"rel_20d_pct\":23.19},{\"date\":\"2025-11-19\",\"ticker\":\"SOKM\",\"gap_pct\":-3.28,\"group_median_ret_pct\":4.34,\"sector_strong\":true,\"raw_5d_pct\":2.5,\"rel_5d_pct\":3.65,\"raw_20d_pct\":12.04,\"rel_20d_pct\":10.82}],\"incomplete_signal_dates\":[],\"warnings\":[\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E10] check_data_quality(ticker=BIMAS, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E11] check_data_quality(ticker=MGROS, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E12] check_data_quality(ticker=SOKM, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E4] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E9] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E9] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (sector-retail-trade) Sektör: perakende: perakende, market, zincir mağaza (Retail Trade). Çalışma evreni: BIMAS, MGROS. Yalnız medyan için fiyat peer'ları: SOKM. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "BIMAS, MGROS, SOKM hisselerinden oluşan Gıda perakende grubunda son 10 işlem günü (2 Ocak 2026 itibarıyla) en zayıf kalan hisseyi bul. Geçmişte (1 Ocak 2025 sonrası) bu tür geride kalmalar 5 ve 20 işlem günü içinde kapandı mı? Yanlış pozitifleri de raporla."
+        }
+      ],
+      "response": "{\"scenario\": \"catch_up\", \"calls\": [{\"name\": \"rank_sector_relative_strength\", \"arguments\": {\"as_of\": \"2026-01-02\", \"peers\": [\"BIMAS\", \"MGROS\", \"SOKM\"], \"window\": 10}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"BIMAS\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"MGROS\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"SOKM\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"run_backtest\", \"arguments\": {\"strategy\": \"catch_up\", \"peers\": [\"BIMAS\", \"MGROS\", \"SOKM\"], \"start\": \"2025-01-01\", \"end\": \"2026-01-02\", \"window\": 10, \"horizons\": [5, 20]}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"BIMAS\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"MGROS\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"SOKM\", \"as_of\": \"2026-01-02\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"as_of\": \"2026-01-02\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:42:10.023+00:00",
+      "finished_at": "2026-11-27T13:43:11.667+00:00",
+      "latency_s": 61.644,
+      "input_tokens": 1555,
+      "output_tokens": 397,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: BIMAS, MGROS, SOKM hisselerinden oluşan Gıda perakende grubunda son 10 işlem günü (2 Ocak 2026 itibarıyla) en zayıf kalan hisseyi bul. Geçmişte (1 Ocak 2025 sonrası) bu tür geride kalmalar 5 ve 20 işlem günü içinde kapandı mı? Yanlış pozitifleri de raporla.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=BIMAS, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=MGROS, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=SOKM, as_of=2026-01-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] rank_sector_relative_strength(as_of=2026-01-02, peers=['BIMAS', 'MGROS', 'SOKM'], window=10) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-01-02\",\"window\":10,\"window_start\":\"2025-12-18\",\"members\":[{\"ticker\":\"MGROS\",\"ret_pct\":-2.48,\"gap_vs_group_median_pct\":-0.21,\"loo_median_ret_pct\":-1.27,\"gap_vs_loo_median_pct\":-1.21,\"rel_xu100_pct\":-4.36,\"rank_from_bottom\":1},{\"ticker\":\"SOKM\",\"ret_pct\":-2.27,\"gap_vs_group_median_pct\":0.0,\"loo_median_ret_pct\":-1.38,\"gap_vs_loo_median_pct\":-0.9,\"rel_xu100_pct\":-4.15,\"rank_from_bottom\":2},{\"ticker\":\"BIMAS\",\"ret_pct\":-0.28,\"gap_vs_group_median_pct\":2.0,\"loo_median_ret_pct\":-2.38,\"gap_vs_loo_median_pct\":2.1,\"rel_xu100_pct\":-2.15,\"rank_from_bottom\":3}],\"group_median_ret_pct\":-2.27,\"sector_strong\":false,\"xu100_ret_pct\":1.87,\"most_lagging\":\"MGROS\",\"most_lagging_gap_pct\":-0.21,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E5] calculate_fundamental_change(ticker=BIMAS, as_of=2026-01-02) -> {\"ticker\":\"BIMAS\",\"as_of\":\"2026-01-02\",\"available\":true,\"available_from\":\"2025-11-11\",\"period_end\":\"2025-09-30\",\"fiscal_period\":\"2025Q3\",\"revenue_growth_ytd_pct\":4.69,\"ebitda_growth_ytd_pct\":49.35,\"net_income_growth_ytd_pct\":-39.07,\"ebitda_margin_change_pct\":1.67,\"net_margin_change_pct\":-1.58,\"roe_chg_pct\":1.66,\"net_debt_to_ebitda_chg\":-0.2963,\"current_ratio_chg\":0.0592,\"revenue_qoq\":0.2518,\"qoq_mixed_units\":true}\n[E6] calculate_fundamental_change(ticker=MGROS, as_of=2026-01-02) -> {\"ticker\":\"MGROS\",\"as_of\":\"2026-01-02\",\"available\":true,\"available_from\":\"2025-11-07\",\"period_end\":\"2025-09-30\",\"fiscal_period\":\"2025Q3\",\"revenue_growth_ytd_pct\":7.22,\"ebitda_growth_ytd_pct\":41.64,\"net_income_growth_ytd_pct\":-23.72,\"ebitda_margin_change_pct\":1.52,\"net_margin_change_pct\":-0.74,\"roe_chg_pct\":5.5,\"net_debt_to_ebitda_chg\":-0.3106,\"current_ratio_chg\":0.0304,\"revenue_qoq\":0.2448,\"qoq_mixed_units\":true}\n[E7] calculate_fundamental_change(ticker=SOKM, as_of=2026-01-02) -> {\"ticker\":\"SOKM\",\"as_of\":\"2026-01-02\",\"available\":false}\n[E8] get_macro_context(as_of=2026-01-02) -> {\"as_of\":\"2026-01-02\",\"values\":{\"usd_try\":42.8457,\"eur_try\":50.2859,\"policy_rate\":38.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":109.42,\"usd_try_chg_20d_pct\":1.12,\"eur_try_chg_20d_pct\":1.87,\"policy_rate_chg_3m\":-2.5,\"cpi_yoy\":31.0733,\"cpi_mom\":0.8665,\"real_policy_rate\":6.9267},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"easing\",\"hard_risk\":false}}\n[E9] run_backtest(strategy=catch_up, peers=['BIMAS', 'MGROS', 'SOKM'], start=2025-01-01, end=2026-01-02, window=10, horizons=[5, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"BIMAS\",\"MGROS\",\"SOKM\"],\"ticker\":null,\"start\":\"2025-01-01\",\"end\":\"2026-01-02\",\"window\":10,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":19,\"horizons\":{\"5\":{\"n_complete\":19,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":31.58,\"n_narrowed\":13,\"hit_rate_pct\":68.42,\"n_false_positive\":6,\"false_positive_rate_pct\":31.58,\"mean_rel_pct\":0.87,\"median_rel_pct\":1.07,\"mean_raw_after_cost_pct\":-0.09},\"20\":{\"n_complete\":19,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":31.58,\"n_narrowed\":9,\"hit_rate_pct\":47.37,\"n_false_positive\":10,\"false_positive_rate_pct\":52.63,\"mean_rel_pct\":0.84,\"median_rel_pct\":-0.45,\"mean_raw_after_cost_pct\":0.61}},\"recent_signals\":[{\"date\":\"2025-05-08\",\"ticker\":\"SOKM\",\"gap_pct\":-3.81,\"group_median_ret_pct\":6.05,\"sector_strong\":true,\"raw_5d_pct\":-2.34,\"rel_5d_pct\":-4.5,\"raw_20d_pct\":-9.51,\"rel_20d_pct\":-11.79},{\"date\":\"2025-06-10\",\"ticker\":\"SOKM\",\"gap_pct\":-4.94,\"group_median_ret_pct\":0.99,\"sector_strong\":true,\"raw_5d_pct\":-7.0,\"rel_5d_pct\":0.6,\"raw_20d_pct\":0.57,\"rel_20d_pct\":4.31},{\"date\":\"2025-07-30\",\"ticker\":\"SOKM\",\"gap_pct\":-3.25,\"group_median_ret_pct\":6.78,\"sector_strong\":true,\"raw_5d_pct\":2.36,\"rel_5d_pct\":1.45,\"raw_20d_pct\":9.11,\"rel_20d_pct\":11.88},{\"date\":\"2025-10-01\",\"ticker\":\"SOKM\",\"gap_pct\":-3.73,\"group_median_ret_pct\":4.16,\"sector_strong\":true,\"raw_5d_pct\":0.11,\"rel_5d_pct\":3.73,\"raw_20d_pct\":19.3,\"rel_20d_pct\":23.19},{\"date\":\"2025-11-19\",\"ticker\":\"SOKM\",\"gap_pct\":-3.28,\"group_median_ret_pct\":4.34,\"sector_strong\":true,\"raw_5d_pct\":2.5,\"rel_5d_pct\":3.65,\"raw_20d_pct\":12.04,\"rel_20d_pct\":10.82}],\"incomplete_signal_dates\":[],\"warnings\":[\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E10] check_data_quality(ticker=BIMAS, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E11] check_data_quality(ticker=MGROS, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E12] check_data_quality(ticker=SOKM, as_of=2026-09-10, analysis_id=e3db675fa922) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E4] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E9] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E9] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E4] 2026-01-02 itibarıyla son 10 işlem gününde grubun medyan getirisi %-2,27; en çok geride kalan hisse MGROS: getirisi %-2,48, medyana göre farkı -0,21 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E9] 2025-01-01 – 2026-01-02 döneminde grupta en az %3 geride kalma koşulunu sağlayan 19 sinyal bulundu. 5 gün: 19 tamamlanmış sinyalden 13 tanesinde fark daraldı (isabet %68,42), 6 tanesinde tamamen kapandı; yanlış pozitif 6 (%31,58), ortalama göreli getiri %0,87. 20 gün: 19 tamamlanmış sinyalden 9 tanesinde fark daraldı (isabet %47,37), 6 tanesinde tamamen kapandı; yanlış pozitif 10 (%52,63), ortalama göreli getiri %0,84. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. [E6] MGROS son bilançosu (2025Q3): gelir büyümesi %7,22, FAVÖK marjı değişimi 1,52 puan; temel verilerde belirgin bozulma yok, geride kalma geçici olabilir. [E8] Makro: politika faizi %38, USD/TRY 20 günlük değişimi %1,12; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. MGROS bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:43:11.719+00:00",
+      "finished_at": "2026-11-27T13:44:51.727+00:00",
+      "latency_s": 100.007,
+      "input_tokens": 3338,
+      "output_tokens": 502,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 28.8381
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.6683
+        },
+        {
+          "id": "sector-retail-trade",
+          "title": "Sektör: perakende",
+          "source": "config/universe.yaml",
+          "score": 15.2496
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 28.8381
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.6683
+        },
+        {
+          "id": "rule-point-in-time",
+          "title": "Point-in-time: KAP açıklama tarihi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 13.8648
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "catch_up",
+    "calls": [
+      {
+        "name": "rank_sector_relative_strength",
+        "arguments": {
+          "as_of": "2026-01-02",
+          "peers": [
+            "BIMAS",
+            "MGROS",
+            "SOKM"
+          ],
+          "window": 10
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "BIMAS",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "MGROS",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "SOKM",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "run_backtest",
+        "arguments": {
+          "strategy": "catch_up",
+          "peers": [
+            "BIMAS",
+            "MGROS",
+            "SOKM"
+          ],
+          "start": "2025-01-01",
+          "end": "2026-01-02",
+          "window": 10,
+          "horizons": [
+            5,
+            20
+          ]
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "BIMAS",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "MGROS",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "SOKM",
+          "as_of": "2026-01-02"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "as_of": "2026-01-02"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.668+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.668+00:00",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.668+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.668+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.668+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.669+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "rank_sector_relative_strength",
+      "arguments": {
+        "as_of": "2026-01-02",
+        "peers": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "window": 10
+      },
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.669+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "peer_group",
+        "as_of": "2026-01-02",
+        "window": 10,
+        "window_start": "2025-12-18",
+        "members": [
+          {
+            "ticker": "MGROS",
+            "ret": -0.024816,
+            "gap_vs_group_median": -0.002071,
+            "loo_median_ret": -0.01275,
+            "gap_vs_loo_median": -0.012066,
+            "rel_xu100": -0.043564,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "SOKM",
+            "ret": -0.022745,
+            "gap_vs_group_median": 0.0,
+            "loo_median_ret": -0.013786,
+            "gap_vs_loo_median": -0.00896,
+            "rel_xu100": -0.041493,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "BIMAS",
+            "ret": -0.002755,
+            "gap_vs_group_median": 0.01999,
+            "loo_median_ret": -0.023781,
+            "gap_vs_loo_median": 0.021026,
+            "rel_xu100": -0.021502,
+            "rank_from_bottom": 3
+          }
+        ],
+        "group_median_ret": -0.022745,
+        "sector_strong": false,
+        "xu100_ret": 0.018748,
+        "most_lagging": "MGROS",
+        "most_lagging_gap": -0.002071,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.675+00:00",
+      "duration_s": 0.0064
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.675+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02",
+        "available": true,
+        "available_from": "2025-11-11",
+        "period_end": "2025-09-30",
+        "fiscal_period": "2025Q3",
+        "revenue_growth_ytd": 0.046888,
+        "ebitda_growth_ytd": 0.493492,
+        "net_income_growth_ytd": -0.390652,
+        "ebitda_margin_change": 0.016736,
+        "net_margin_change": -0.015758,
+        "roe_chg": 0.016648,
+        "net_debt_to_ebitda_chg": -0.296319,
+        "current_ratio_chg": 0.059237,
+        "revenue_qoq": 0.251801,
+        "qoq_mixed_units": true,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.684+00:00",
+      "duration_s": 0.0092
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.684+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02",
+        "available": true,
+        "available_from": "2025-11-07",
+        "period_end": "2025-09-30",
+        "fiscal_period": "2025Q3",
+        "revenue_growth_ytd": 0.072231,
+        "ebitda_growth_ytd": 0.416423,
+        "net_income_growth_ytd": -0.237217,
+        "ebitda_margin_change": 0.015245,
+        "net_margin_change": -0.007388,
+        "roe_chg": 0.055038,
+        "net_debt_to_ebitda_chg": -0.310611,
+        "current_ratio_chg": 0.030377,
+        "revenue_qoq": 0.244752,
+        "qoq_mixed_units": true,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.686+00:00",
+      "duration_s": 0.0014
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.686+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.686+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "as_of": "2026-01-02"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.686+00:00",
+      "date_range": {
+        "as_of": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "as_of": "2026-01-02",
+        "values": {
+          "usd_try": 42.8457,
+          "eur_try": 50.2859,
+          "policy_rate": 38.0,
+          "fed_upper": 3.75,
+          "fed_lower": 3.5,
+          "cpi_index": 109.42,
+          "usd_try_chg_20d": 0.011223,
+          "eur_try_chg_20d": 0.01874,
+          "policy_rate_chg_3m": -2.5,
+          "cpi_yoy": 31.073311,
+          "cpi_mom": 0.866519,
+          "real_policy_rate": 6.926689
+        },
+        "observations": {
+          "usd_try": {
+            "obs_date": "2026-01-02",
+            "available_from": "2026-01-02"
+          },
+          "eur_try": {
+            "obs_date": "2026-01-02",
+            "available_from": "2026-01-02"
+          },
+          "policy_rate": {
+            "obs_date": "2025-12-12",
+            "available_from": "2025-12-12"
+          },
+          "fed_upper": {
+            "obs_date": "2026-01-02",
+            "available_from": "2026-01-02"
+          },
+          "fed_lower": {
+            "obs_date": "2026-01-02",
+            "available_from": "2026-01-02"
+          },
+          "cpi_index": {
+            "obs_date": "2025-11-01",
+            "available_from": "2025-12-03"
+          }
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "easing",
+          "hard_risk": false
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.692+00:00",
+      "duration_s": 0.0057
+    },
+    {
+      "name": "run_backtest",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "start": "2025-01-01",
+        "end": "2026-01-02",
+        "window": 10,
+        "horizons": [
+          5,
+          20
+        ]
+      },
+      "state": "RUN_BACKTEST",
+      "source": "model",
+      "started_at": "2026-11-27T13:43:11.692+00:00",
+      "date_range": {
+        "start": "2025-01-01",
+        "end": "2026-01-02"
+      },
+      "status": "ok",
+      "output": {
+        "strategy": "catch_up",
+        "members": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "ticker": null,
+        "start": "2025-01-01",
+        "end": "2026-01-02",
+        "window": 10,
+        "min_gap": 0.03,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "signal_definition": "10-session return at least 0.0300 below the group median",
+        "outcome_definition": "return from the close after the signal over h sessions minus the median return of the other members; closed = relative return >= gap size",
+        "cost_round_trip": 0.005,
+        "n_signals": 19,
+        "horizons": {
+          "5": {
+            "n_complete": 19,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate": 0.315789,
+            "n_narrowed": 13,
+            "hit_rate": 0.684211,
+            "n_false_positive": 6,
+            "false_positive_rate": 0.315789,
+            "mean_rel": 0.008685,
+            "median_rel": 0.01072,
+            "mean_raw_after_cost": -0.000869
+          },
+          "20": {
+            "n_complete": 19,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate": 0.315789,
+            "n_narrowed": 9,
+            "hit_rate": 0.473684,
+            "n_false_positive": 10,
+            "false_positive_rate": 0.526316,
+            "mean_rel": 0.008374,
+            "median_rel": -0.004541,
+            "mean_raw_after_cost": 0.006057
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-05-08",
+            "ticker": "SOKM",
+            "gap": -0.038119,
+            "group_median_ret": 0.060543,
+            "sector_strong": true,
+            "raw_5d": -0.023377,
+            "rel_5d": -0.04504,
+            "raw_20d": -0.095065,
+            "rel_20d": -0.117928
+          },
+          {
+            "date": "2025-06-10",
+            "ticker": "SOKM",
+            "gap": -0.049441,
+            "group_median_ret": 0.009945,
+            "sector_strong": true,
+            "raw_5d": -0.070034,
+            "rel_5d": 0.005973,
+            "raw_20d": 0.005741,
+            "rel_20d": 0.043111
+          },
+          {
+            "date": "2025-07-30",
+            "ticker": "SOKM",
+            "gap": -0.032527,
+            "group_median_ret": 0.067762,
+            "sector_strong": true,
+            "raw_5d": 0.02358,
+            "rel_5d": 0.014503,
+            "raw_20d": 0.091104,
+            "rel_20d": 0.11884
+          },
+          {
+            "date": "2025-10-01",
+            "ticker": "SOKM",
+            "gap": -0.037265,
+            "group_median_ret": 0.041573,
+            "sector_strong": true,
+            "raw_5d": 0.001078,
+            "rel_5d": 0.037334,
+            "raw_20d": 0.192992,
+            "rel_20d": 0.231877
+          },
+          {
+            "date": "2025-11-19",
+            "ticker": "SOKM",
+            "gap": -0.03278,
+            "group_median_ret": 0.043437,
+            "sector_strong": true,
+            "raw_5d": 0.025044,
+            "rel_5d": 0.03655,
+            "raw_20d": 0.120387,
+            "rel_20d": 0.108159
+          }
+        ],
+        "incomplete_signal_dates": [],
+        "warnings": [
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution": "signal at close t, entry at close t+1, exit h sessions later",
+        "execution_lag": 1,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.718+00:00",
+      "duration_s": 0.0256
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:43:11.718+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.719+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:43:11.719+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.719+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:43:11.719+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:43:11.719+00:00",
+      "duration_s": 0.0
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "rank_sector_relative_strength",
+      "source": "model",
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "arguments": {
+        "as_of": "2026-01-02",
+        "peers": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "window": 10
+      },
+      "shown_to_model": {
+        "mode": "peer_group",
+        "as_of": "2026-01-02",
+        "window": 10,
+        "window_start": "2025-12-18",
+        "members": [
+          {
+            "ticker": "MGROS",
+            "ret_pct": -2.48,
+            "gap_vs_group_median_pct": -0.21,
+            "loo_median_ret_pct": -1.27,
+            "gap_vs_loo_median_pct": -1.21,
+            "rel_xu100_pct": -4.36,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "SOKM",
+            "ret_pct": -2.27,
+            "gap_vs_group_median_pct": 0.0,
+            "loo_median_ret_pct": -1.38,
+            "gap_vs_loo_median_pct": -0.9,
+            "rel_xu100_pct": -4.15,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "BIMAS",
+            "ret_pct": -0.28,
+            "gap_vs_group_median_pct": 2.0,
+            "loo_median_ret_pct": -2.38,
+            "gap_vs_loo_median_pct": 2.1,
+            "rel_xu100_pct": -2.15,
+            "rank_from_bottom": 3
+          }
+        ],
+        "group_median_ret_pct": -2.27,
+        "sector_strong": false,
+        "xu100_ret_pct": 1.87,
+        "most_lagging": "MGROS",
+        "most_lagging_gap_pct": -0.21,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ]
+      }
+    },
+    {
+      "id": "E5",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "ticker": "BIMAS",
+        "as_of": "2026-01-02",
+        "available": true,
+        "available_from": "2025-11-11",
+        "period_end": "2025-09-30",
+        "fiscal_period": "2025Q3",
+        "revenue_growth_ytd_pct": 4.69,
+        "ebitda_growth_ytd_pct": 49.35,
+        "net_income_growth_ytd_pct": -39.07,
+        "ebitda_margin_change_pct": 1.67,
+        "net_margin_change_pct": -1.58,
+        "roe_chg_pct": 1.66,
+        "net_debt_to_ebitda_chg": -0.2963,
+        "current_ratio_chg": 0.0592,
+        "revenue_qoq": 0.2518,
+        "qoq_mixed_units": true
+      }
+    },
+    {
+      "id": "E6",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "ticker": "MGROS",
+        "as_of": "2026-01-02",
+        "available": true,
+        "available_from": "2025-11-07",
+        "period_end": "2025-09-30",
+        "fiscal_period": "2025Q3",
+        "revenue_growth_ytd_pct": 7.22,
+        "ebitda_growth_ytd_pct": 41.64,
+        "net_income_growth_ytd_pct": -23.72,
+        "ebitda_margin_change_pct": 1.52,
+        "net_margin_change_pct": -0.74,
+        "roe_chg_pct": 5.5,
+        "net_debt_to_ebitda_chg": -0.3106,
+        "current_ratio_chg": 0.0304,
+        "revenue_qoq": 0.2448,
+        "qoq_mixed_units": true
+      }
+    },
+    {
+      "id": "E7",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "ticker": "SOKM",
+        "as_of": "2026-01-02",
+        "available": false
+      }
+    },
+    {
+      "id": "E8",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "as_of": "2026-01-02"
+      },
+      "shown_to_model": {
+        "as_of": "2026-01-02",
+        "values": {
+          "usd_try": 42.8457,
+          "eur_try": 50.2859,
+          "policy_rate": 38.0,
+          "fed_upper": 3.75,
+          "fed_lower": 3.5,
+          "cpi_index": 109.42,
+          "usd_try_chg_20d_pct": 1.12,
+          "eur_try_chg_20d_pct": 1.87,
+          "policy_rate_chg_3m": -2.5,
+          "cpi_yoy": 31.0733,
+          "cpi_mom": 0.8665,
+          "real_policy_rate": 6.9267
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "easing",
+          "hard_risk": false
+        }
+      }
+    },
+    {
+      "id": "E9",
+      "tool": "run_backtest",
+      "source": "model",
+      "state": "RUN_BACKTEST",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "start": "2025-01-01",
+        "end": "2026-01-02",
+        "window": 10,
+        "horizons": [
+          5,
+          20
+        ]
+      },
+      "shown_to_model": {
+        "strategy": "catch_up",
+        "members": [
+          "BIMAS",
+          "MGROS",
+          "SOKM"
+        ],
+        "ticker": null,
+        "start": "2025-01-01",
+        "end": "2026-01-02",
+        "window": 10,
+        "min_gap_pct": 3.0,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "cost_round_trip_pct": 0.5,
+        "n_signals": 19,
+        "horizons": {
+          "5": {
+            "n_complete": 19,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate_pct": 31.58,
+            "n_narrowed": 13,
+            "hit_rate_pct": 68.42,
+            "n_false_positive": 6,
+            "false_positive_rate_pct": 31.58,
+            "mean_rel_pct": 0.87,
+            "median_rel_pct": 1.07,
+            "mean_raw_after_cost_pct": -0.09
+          },
+          "20": {
+            "n_complete": 19,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate_pct": 31.58,
+            "n_narrowed": 9,
+            "hit_rate_pct": 47.37,
+            "n_false_positive": 10,
+            "false_positive_rate_pct": 52.63,
+            "mean_rel_pct": 0.84,
+            "median_rel_pct": -0.45,
+            "mean_raw_after_cost_pct": 0.61
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-05-08",
+            "ticker": "SOKM",
+            "gap_pct": -3.81,
+            "group_median_ret_pct": 6.05,
+            "sector_strong": true,
+            "raw_5d_pct": -2.34,
+            "rel_5d_pct": -4.5,
+            "raw_20d_pct": -9.51,
+            "rel_20d_pct": -11.79
+          },
+          {
+            "date": "2025-06-10",
+            "ticker": "SOKM",
+            "gap_pct": -4.94,
+            "group_median_ret_pct": 0.99,
+            "sector_strong": true,
+            "raw_5d_pct": -7.0,
+            "rel_5d_pct": 0.6,
+            "raw_20d_pct": 0.57,
+            "rel_20d_pct": 4.31
+          },
+          {
+            "date": "2025-07-30",
+            "ticker": "SOKM",
+            "gap_pct": -3.25,
+            "group_median_ret_pct": 6.78,
+            "sector_strong": true,
+            "raw_5d_pct": 2.36,
+            "rel_5d_pct": 1.45,
+            "raw_20d_pct": 9.11,
+            "rel_20d_pct": 11.88
+          },
+          {
+            "date": "2025-10-01",
+            "ticker": "SOKM",
+            "gap_pct": -3.73,
+            "group_median_ret_pct": 4.16,
+            "sector_strong": true,
+            "raw_5d_pct": 0.11,
+            "rel_5d_pct": 3.73,
+            "raw_20d_pct": 19.3,
+            "rel_20d_pct": 23.19
+          },
+          {
+            "date": "2025-11-19",
+            "ticker": "SOKM",
+            "gap_pct": -3.28,
+            "group_median_ret_pct": 4.34,
+            "sector_strong": true,
+            "raw_5d_pct": 2.5,
+            "rel_5d_pct": 3.65,
+            "raw_20d_pct": 12.04,
+            "rel_20d_pct": 10.82
+          }
+        ],
+        "incomplete_signal_dates": [],
+        "warnings": [
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution_lag": 1
+      }
+    },
+    {
+      "id": "E10",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "BIMAS",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E11",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "MGROS",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E12",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "SOKM",
+        "as_of": "2026-09-10",
+        "analysis_id": "e3db675fa922"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok)",
+    "[E4] küçük örneklem uyarısı: SMALL_PEER_GROUP",
+    "[E9] küçük örneklem uyarısı: FEW_SIGNALS_20D",
+    "[E9] küçük örneklem uyarısı: FEW_SIGNALS_5D"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E4] 2026-01-02 itibarıyla son 10 işlem gününde grubun medyan getirisi %-2,27; en çok geride kalan hisse MGROS: getirisi %-2,48, medyana göre farkı -0,21 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E9] 2025-01-01 – 2026-01-02 döneminde grupta en az %3 geride kalma koşulunu sağlayan 19 sinyal bulundu. 5 gün: 19 tamamlanmış sinyalden 13 tanesinde fark daraldı (isabet %68,42), 6 tanesinde tamamen kapandı; yanlış pozitif 6 (%31,58), ortalama göreli getiri %0,87. 20 gün: 19 tamamlanmış sinyalden 9 tanesinde fark daraldı (isabet %47,37), 6 tanesinde tamamen kapandı; yanlış pozitif 10 (%52,63), ortalama göreli getiri %0,84. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. [E6] MGROS son bilançosu (2025Q3): gelir büyümesi %7,22, FAVÖK marjı değişimi 1,52 puan; temel verilerde belirgin bozulma yok, geride kalma geçici olabilir. [E8] Makro: politika faizi %38, USD/TRY 20 günlük değişimi %1,12; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. MGROS bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 27,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E6",
+          "E8",
+          "E9"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:42:10.022+00:00",
+    "finished_at": "2026-11-27T13:44:51.771+00:00"
+  }
+}

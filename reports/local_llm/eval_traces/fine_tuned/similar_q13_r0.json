@@ -1,0 +1,939 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "ca55727bd695",
+  "scenario": "technical_reversal",
+  "question": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TCELL, as_of=2026-09-10) -> {\"close\":101.6,\"rsi\":49.5347,\"macd\":-1.2286,\"macd_signal\":-1.5649,\"macd_hist\":0.3364,\"bb_mid\":101.24,\"bb_upper\":107.0154,\"bb_lower\":95.4646,\"bb_pct_b\":0.5312,\"bb_bandwidth\":0.1141,\"atr\":2.958,\"atr_pct\":0.0291,\"vol_regime\":\"normal\",\"kama\":101.2366,\"kama_slope_atr\":-0.1271,\"kama_state\":\"flattening\",\"kama_distance\":0.0036,\"st_line\":105.3675,\"st_state\":\"bearish\",\"st_flip\":0.0,\"st_bars_in_state\":80.0,\"tenkan\":98.6,\"kijun\":100.05,\"cloud_top\":107.625,\"cloud_bottom\":104.675,\"cloud_position\":\"below\",\"tk_relation\":\"bearish\",\"volume_z\":-0.8554,\"volume_regime\":\"normal\",\"support\":93.3146,\"resistance\":102.2613,\"support_distance\":0.0888,\"resistance_distance\":0.0065,\"sma_50\":104.105,\"sma_200\":107.5841,\"ticker\":\"TCELL\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TCELL, event_type=kama_cross_up, as_of=2026-09-10, start=2025-01-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['supertrend_bullish', 'above_cloud'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"TCELL\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"kama_cross_up\",\"start\":\"2025-01-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":41,\"horizons\":{\"1\":{\"n_complete\":41,\"n_incomplete\":0,\"n_success\":21,\"n_failure\":20,\"success_rate_pct\":51.22,\"mean_strength_pct\":-0.17,\"median_strength_pct\":0.2,\"mean_return_pct\":-0.17,\"n_high_above_entry\":33},\"3\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":21,\"n_failure\":19,\"success_rate_pct\":52.5,\"mean_strength_pct\":0.31,\"median_strength_pct\":0.23,\"mean_return_pct\":0.31,\"n_high_above_entry\":35},\"5\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":21,\"n_failure\":19,\"success_rate_pct\":52.5,\"mean_strength_pct\":0.49,\"median_strength_pct\":0.13,\"mean_return_pct\":0.49,\"n_high_above_entry\":36},\"10\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":18,\"n_failure\":22,\"success_rate_pct\":45.0,\"mean_strength_pct\":-0.22,\"median_strength_pct\":-0.59,\"mean_return_pct\":-0.22,\"n_high_above_entry\":38}}},\"condition_sets\":[{\"n_events\":20,\"horizons\":{\"1\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":11,\"n_failure\":9,\"success_rate_pct\":55.0,\"mean_strength_pct\":-0.01,\"median_strength_pct\":0.36,\"mean_return_pct\":-0.01,\"n_high_above_entry\":16},\"3\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":11,\"n_failure\":9,\"success_rate_pct\":55.0,\"mean_strength_pct\":0.2,\"median_strength_pct\":0.72,\"mean_return_pct\":0.2,\"n_high_above_entry\":18},\"5\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":10,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.14,\"median_strength_pct\":-0.04,\"mean_return_pct\":-0.14,\"n_high_above_entry\":18},\"10\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":7,\"n_failure\":13,\"success_rate_pct\":35.0,\"mean_strength_pct\":-1.8,\"median_strength_pct\":-1.14,\"mean_return_pct\":-1.8,\"n_high_above_entry\":20}},\"conditions\":[\"supertrend_bullish\",\"above_cloud\"]},{\"n_events\":9,\"horizons\":{\"1\":{\"n_complete\":9,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":5,\"success_rate_pct\":44.44,\"mean_strength_pct\":0.14,\"median_strength_pct\":-1.77,\"mean_return_pct\":0.14,\"n_high_above_entry\":7},\"3\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":4,\"n_failure\":4,\"success_rate_pct\":50.0,\"mean_strength_pct\":1.09,\"median_strength_pct\":-1.07,\"mean_return_pct\":1.09,\"n_high_above_entry\":6},\"5\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":4,\"n_failure\":4,\"success_rate_pct\":50.0,\"mean_strength_pct\":1.93,\"median_strength_pct\":2.2,\"mean_return_pct\":1.93,\"n_high_above_entry\":7},\"10\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":6,\"n_failure\":2,\"success_rate_pct\":75.0,\"mean_strength_pct\":3.89,\"median_strength_pct\":5.79,\"mean_return_pct\":3.89,\"n_high_above_entry\":7}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[\"2026-09-08\"],\"warnings\":[\"FEW_EVENTS:supertrend_bearish+below_cloud\",\"INCOMPLETE_FORWARD_WINDOWS_EXCLUDED\"]}\n[E4] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=ca55727bd695) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı; [E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bearish+below_cloud\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır."
+        }
+      ],
+      "response": "{\"scenario\": \"technical_reversal\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"TCELL\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_indicators\", \"arguments\": {\"ticker\": \"TCELL\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"detect_reversal_events\", \"arguments\": {\"ticker\": \"TCELL\", \"event_type\": \"kama_cross_up\", \"as_of\": \"2026-09-10\", \"start\": \"2025-01-01\", \"end\": \"2026-09-10\", \"horizons\": [1, 3, 5, 10], \"condition_sets\": [[\"supertrend_bullish\", \"above_cloud\"], [\"supertrend_bearish\", \"below_cloud\"]]}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:51:39.757+00:00",
+      "finished_at": "2026-11-27T13:52:25.623+00:00",
+      "latency_s": 45.866,
+      "input_tokens": 1611,
+      "output_tokens": 206,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: TCELL'de 1 Ocak 2025 – 10 Eylül 2026 döneminde kaç kez fiyatın KAMA'yı yukarı kesmesi gerçekleşti? Bunların kaçında fiyat 5 gün içinde yükseldi? Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken ile gerçekleşenleri, Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşenlerle karşılaştır.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TCELL, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TCELL, as_of=2026-09-10) -> {\"close\":101.6,\"rsi\":49.5347,\"macd\":-1.2286,\"macd_signal\":-1.5649,\"macd_hist\":0.3364,\"bb_mid\":101.24,\"bb_upper\":107.0154,\"bb_lower\":95.4646,\"bb_pct_b\":0.5312,\"bb_bandwidth\":0.1141,\"atr\":2.958,\"atr_pct\":0.0291,\"vol_regime\":\"normal\",\"kama\":101.2366,\"kama_slope_atr\":-0.1271,\"kama_state\":\"flattening\",\"kama_distance\":0.0036,\"st_line\":105.3675,\"st_state\":\"bearish\",\"st_flip\":0.0,\"st_bars_in_state\":80.0,\"tenkan\":98.6,\"kijun\":100.05,\"cloud_top\":107.625,\"cloud_bottom\":104.675,\"cloud_position\":\"below\",\"tk_relation\":\"bearish\",\"volume_z\":-0.8554,\"volume_regime\":\"normal\",\"support\":93.3146,\"resistance\":102.2613,\"support_distance\":0.0888,\"resistance_distance\":0.0065,\"sma_50\":104.105,\"sma_200\":107.5841,\"ticker\":\"TCELL\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TCELL, event_type=kama_cross_up, as_of=2026-09-10, start=2025-01-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['supertrend_bullish', 'above_cloud'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"TCELL\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"kama_cross_up\",\"start\":\"2025-01-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":41,\"horizons\":{\"1\":{\"n_complete\":41,\"n_incomplete\":0,\"n_success\":21,\"n_failure\":20,\"success_rate_pct\":51.22,\"mean_strength_pct\":-0.17,\"median_strength_pct\":0.2,\"mean_return_pct\":-0.17,\"n_high_above_entry\":33},\"3\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":21,\"n_failure\":19,\"success_rate_pct\":52.5,\"mean_strength_pct\":0.31,\"median_strength_pct\":0.23,\"mean_return_pct\":0.31,\"n_high_above_entry\":35},\"5\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":21,\"n_failure\":19,\"success_rate_pct\":52.5,\"mean_strength_pct\":0.49,\"median_strength_pct\":0.13,\"mean_return_pct\":0.49,\"n_high_above_entry\":36},\"10\":{\"n_complete\":40,\"n_incomplete\":1,\"n_success\":18,\"n_failure\":22,\"success_rate_pct\":45.0,\"mean_strength_pct\":-0.22,\"median_strength_pct\":-0.59,\"mean_return_pct\":-0.22,\"n_high_above_entry\":38}}},\"condition_sets\":[{\"n_events\":20,\"horizons\":{\"1\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":11,\"n_failure\":9,\"success_rate_pct\":55.0,\"mean_strength_pct\":-0.01,\"median_strength_pct\":0.36,\"mean_return_pct\":-0.01,\"n_high_above_entry\":16},\"3\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":11,\"n_failure\":9,\"success_rate_pct\":55.0,\"mean_strength_pct\":0.2,\"median_strength_pct\":0.72,\"mean_return_pct\":0.2,\"n_high_above_entry\":18},\"5\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":10,\"success_rate_pct\":50.0,\"mean_strength_pct\":-0.14,\"median_strength_pct\":-0.04,\"mean_return_pct\":-0.14,\"n_high_above_entry\":18},\"10\":{\"n_complete\":20,\"n_incomplete\":0,\"n_success\":7,\"n_failure\":13,\"success_rate_pct\":35.0,\"mean_strength_pct\":-1.8,\"median_strength_pct\":-1.14,\"mean_return_pct\":-1.8,\"n_high_above_entry\":20}},\"conditions\":[\"supertrend_bullish\",\"above_cloud\"]},{\"n_events\":9,\"horizons\":{\"1\":{\"n_complete\":9,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":5,\"success_rate_pct\":44.44,\"mean_strength_pct\":0.14,\"median_strength_pct\":-1.77,\"mean_return_pct\":0.14,\"n_high_above_entry\":7},\"3\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":4,\"n_failure\":4,\"success_rate_pct\":50.0,\"mean_strength_pct\":1.09,\"median_strength_pct\":-1.07,\"mean_return_pct\":1.09,\"n_high_above_entry\":6},\"5\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":4,\"n_failure\":4,\"success_rate_pct\":50.0,\"mean_strength_pct\":1.93,\"median_strength_pct\":2.2,\"mean_return_pct\":1.93,\"n_high_above_entry\":7},\"10\":{\"n_complete\":8,\"n_incomplete\":1,\"n_success\":6,\"n_failure\":2,\"success_rate_pct\":75.0,\"mean_strength_pct\":3.89,\"median_strength_pct\":5.79,\"mean_return_pct\":3.89,\"n_high_above_entry\":7}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[\"2026-09-08\"],\"warnings\":[\"FEW_EVENTS:supertrend_bearish+below_cloud\",\"INCOMPLETE_FORWARD_WINDOWS_EXCLUDED\"]}\n[E4] check_data_quality(ticker=TCELL, as_of=2026-09-10, analysis_id=ca55727bd695) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı; [E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bearish+below_cloud\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E3] TCELL için 2025-01-01 – 2026-09-10 döneminde fiyatın KAMA'yı yukarı kesmesi (kama_cross_up) 41 kez gerçekleşti. Penceresi tamamlanan 40 olayın 21 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 21 başarı / 20 başarısızlık (%51,22), ortalama dönüş gücü %-0,17; 3 gün: 21 başarı / 19 başarısızlık (%52,5), ortalama dönüş gücü %0,31; 5 gün: 21 başarı / 19 başarısızlık (%52,5), ortalama dönüş gücü %0,49; 10 gün: 18 başarı / 22 başarısızlık (%45), ortalama dönüş gücü %-0,22. Birleşik koşul (supertrend_bullish + above_cloud): 20 olay; 5 gün: 10 başarı / 10 başarısızlık (%50), ortalama dönüş gücü %-0,14. Birleşik koşul (supertrend_bearish + below_cloud): 9 olay; 5 gün: 4 başarı / 4 başarısızlık (%50), ortalama dönüş gücü %1,93. Son 1 olayın ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 49,5347, Supertrend bearish, bulut konumu below. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:52:25.854+00:00",
+      "finished_at": "2026-11-27T13:53:56.526+00:00",
+      "latency_s": 90.672,
+      "input_tokens": 2701,
+      "output_tokens": 474,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0396
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 14.9768
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 12.8679
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 20.0396
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 14.9768
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 12.8679
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "technical_reversal",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "TCELL",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_indicators",
+        "arguments": {
+          "ticker": "TCELL",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "TCELL",
+          "event_type": "kama_cross_up",
+          "as_of": "2026-09-10",
+          "start": "2025-01-01",
+          "end": "2026-09-10",
+          "horizons": [
+            1,
+            3,
+            5,
+            10
+          ],
+          "condition_sets": [
+            [
+              "supertrend_bullish",
+              "above_cloud"
+            ],
+            [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:52:25.628+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:52:25.635+00:00",
+      "duration_s": 0.0069
+    },
+    {
+      "name": "calculate_indicators",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "state": "CALCULATE_TECHNICALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:52:25.635+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "close": 101.599998,
+        "rsi": 49.534741,
+        "macd": -1.228572,
+        "macd_signal": -1.564923,
+        "macd_hist": 0.336352,
+        "bb_mid": 101.240001,
+        "bb_upper": 107.015431,
+        "bb_lower": 95.46457,
+        "bb_pct_b": 0.531166,
+        "bb_bandwidth": 0.114094,
+        "atr": 2.958015,
+        "atr_pct": 0.029114,
+        "vol_regime": "normal",
+        "kama": 101.236597,
+        "kama_slope_atr": -0.127088,
+        "kama_state": "flattening",
+        "kama_distance": 0.00359,
+        "st_line": 105.367508,
+        "st_state": "bearish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 80.0,
+        "tenkan": 98.599998,
+        "kijun": 100.049999,
+        "cloud_top": 107.625,
+        "cloud_bottom": 104.674999,
+        "cloud_position": "below",
+        "tk_relation": "bearish",
+        "volume_z": -0.855369,
+        "volume_regime": "normal",
+        "support": 93.314631,
+        "resistance": 102.261262,
+        "support_distance": 0.08879,
+        "resistance_distance": 0.006508,
+        "sma_50": 104.105,
+        "sma_200": 107.584098,
+        "ticker": "TCELL",
+        "as_of": "2026-09-10",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:52:25.752+00:00",
+      "duration_s": 0.1164
+    },
+    {
+      "name": "detect_reversal_events",
+      "arguments": {
+        "ticker": "TCELL",
+        "event_type": "kama_cross_up",
+        "as_of": "2026-09-10",
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "supertrend_bullish",
+            "above_cloud"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:52:25.752+00:00",
+      "date_range": {
+        "as_of": "2026-09-10",
+        "start": "2025-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "TCELL",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "kama_cross_up",
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 41,
+          "horizons": {
+            "1": {
+              "n_complete": 41,
+              "n_incomplete": 0,
+              "n_success": 21,
+              "n_failure": 20,
+              "success_rate": 0.512195,
+              "mean_strength": -0.001699,
+              "median_strength": 0.001969,
+              "mean_return": -0.001699,
+              "n_high_above_entry": 33
+            },
+            "3": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 21,
+              "n_failure": 19,
+              "success_rate": 0.525,
+              "mean_strength": 0.003083,
+              "median_strength": 0.002335,
+              "mean_return": 0.003083,
+              "n_high_above_entry": 35
+            },
+            "5": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 21,
+              "n_failure": 19,
+              "success_rate": 0.525,
+              "mean_strength": 0.004861,
+              "median_strength": 0.001263,
+              "mean_return": 0.004861,
+              "n_high_above_entry": 36
+            },
+            "10": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 18,
+              "n_failure": 22,
+              "success_rate": 0.45,
+              "mean_strength": -0.002151,
+              "median_strength": -0.005917,
+              "mean_return": -0.002151,
+              "n_high_above_entry": 38
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 20,
+            "horizons": {
+              "1": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 11,
+                "n_failure": 9,
+                "success_rate": 0.55,
+                "mean_strength": -7.1e-05,
+                "median_strength": 0.003613,
+                "mean_return": -7.1e-05,
+                "n_high_above_entry": 16
+              },
+              "3": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 11,
+                "n_failure": 9,
+                "success_rate": 0.55,
+                "mean_strength": 0.002038,
+                "median_strength": 0.007183,
+                "mean_return": 0.002038,
+                "n_high_above_entry": 18
+              },
+              "5": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 10,
+                "n_failure": 10,
+                "success_rate": 0.5,
+                "mean_strength": -0.001372,
+                "median_strength": -0.000402,
+                "mean_return": -0.001372,
+                "n_high_above_entry": 18
+              },
+              "10": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 7,
+                "n_failure": 13,
+                "success_rate": 0.35,
+                "mean_strength": -0.018026,
+                "median_strength": -0.011378,
+                "mean_return": -0.018026,
+                "n_high_above_entry": 20
+              }
+            },
+            "conditions": [
+              "supertrend_bullish",
+              "above_cloud"
+            ],
+            "definitions": {
+              "supertrend_bullish": "Supertrend direction bullish",
+              "above_cloud": "close above the Ichimoku cloud"
+            }
+          },
+          {
+            "n_events": 9,
+            "horizons": {
+              "1": {
+                "n_complete": 9,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 5,
+                "success_rate": 0.444444,
+                "mean_strength": 0.001384,
+                "median_strength": -0.017691,
+                "mean_return": 0.001384,
+                "n_high_above_entry": 7
+              },
+              "3": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 4,
+                "n_failure": 4,
+                "success_rate": 0.5,
+                "mean_strength": 0.010921,
+                "median_strength": -0.010656,
+                "mean_return": 0.010921,
+                "n_high_above_entry": 6
+              },
+              "5": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 4,
+                "n_failure": 4,
+                "success_rate": 0.5,
+                "mean_strength": 0.01927,
+                "median_strength": 0.021982,
+                "mean_return": 0.01927,
+                "n_high_above_entry": 7
+              },
+              "10": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 6,
+                "n_failure": 2,
+                "success_rate": 0.75,
+                "mean_strength": 0.03893,
+                "median_strength": 0.057877,
+                "mean_return": 0.03893,
+                "n_high_above_entry": 7
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ],
+            "definitions": {
+              "supertrend_bearish": "Supertrend direction bearish",
+              "below_cloud": "close below the Ichimoku cloud"
+            }
+          }
+        ],
+        "incomplete_event_dates": [
+          "2026-09-08"
+        ],
+        "success_definition": "direction-adjusted close-to-close return after h sessions is positive",
+        "warnings": [
+          "FEW_EVENTS:supertrend_bearish+below_cloud",
+          "INCOMPLETE_FORWARD_WINDOWS_EXCLUDED"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:52:25.853+00:00",
+      "duration_s": 0.1014
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10",
+        "analysis_id": "ca55727bd695"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:52:25.853+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:52:25.854+00:00",
+      "duration_s": 0.0004
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "calculate_indicators",
+      "source": "model",
+      "state": "CALCULATE_TECHNICALS",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "close": 101.6,
+        "rsi": 49.5347,
+        "macd": -1.2286,
+        "macd_signal": -1.5649,
+        "macd_hist": 0.3364,
+        "bb_mid": 101.24,
+        "bb_upper": 107.0154,
+        "bb_lower": 95.4646,
+        "bb_pct_b": 0.5312,
+        "bb_bandwidth": 0.1141,
+        "atr": 2.958,
+        "atr_pct": 0.0291,
+        "vol_regime": "normal",
+        "kama": 101.2366,
+        "kama_slope_atr": -0.1271,
+        "kama_state": "flattening",
+        "kama_distance": 0.0036,
+        "st_line": 105.3675,
+        "st_state": "bearish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 80.0,
+        "tenkan": 98.6,
+        "kijun": 100.05,
+        "cloud_top": 107.625,
+        "cloud_bottom": 104.675,
+        "cloud_position": "below",
+        "tk_relation": "bearish",
+        "volume_z": -0.8554,
+        "volume_regime": "normal",
+        "support": 93.3146,
+        "resistance": 102.2613,
+        "support_distance": 0.0888,
+        "resistance_distance": 0.0065,
+        "sma_50": 104.105,
+        "sma_200": 107.5841,
+        "ticker": "TCELL",
+        "as_of": "2026-09-10"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "detect_reversal_events",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "TCELL",
+        "event_type": "kama_cross_up",
+        "as_of": "2026-09-10",
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "supertrend_bullish",
+            "above_cloud"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "shown_to_model": {
+        "ticker": "TCELL",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "kama_cross_up",
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 41,
+          "horizons": {
+            "1": {
+              "n_complete": 41,
+              "n_incomplete": 0,
+              "n_success": 21,
+              "n_failure": 20,
+              "success_rate_pct": 51.22,
+              "mean_strength_pct": -0.17,
+              "median_strength_pct": 0.2,
+              "mean_return_pct": -0.17,
+              "n_high_above_entry": 33
+            },
+            "3": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 21,
+              "n_failure": 19,
+              "success_rate_pct": 52.5,
+              "mean_strength_pct": 0.31,
+              "median_strength_pct": 0.23,
+              "mean_return_pct": 0.31,
+              "n_high_above_entry": 35
+            },
+            "5": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 21,
+              "n_failure": 19,
+              "success_rate_pct": 52.5,
+              "mean_strength_pct": 0.49,
+              "median_strength_pct": 0.13,
+              "mean_return_pct": 0.49,
+              "n_high_above_entry": 36
+            },
+            "10": {
+              "n_complete": 40,
+              "n_incomplete": 1,
+              "n_success": 18,
+              "n_failure": 22,
+              "success_rate_pct": 45.0,
+              "mean_strength_pct": -0.22,
+              "median_strength_pct": -0.59,
+              "mean_return_pct": -0.22,
+              "n_high_above_entry": 38
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 20,
+            "horizons": {
+              "1": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 11,
+                "n_failure": 9,
+                "success_rate_pct": 55.0,
+                "mean_strength_pct": -0.01,
+                "median_strength_pct": 0.36,
+                "mean_return_pct": -0.01,
+                "n_high_above_entry": 16
+              },
+              "3": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 11,
+                "n_failure": 9,
+                "success_rate_pct": 55.0,
+                "mean_strength_pct": 0.2,
+                "median_strength_pct": 0.72,
+                "mean_return_pct": 0.2,
+                "n_high_above_entry": 18
+              },
+              "5": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 10,
+                "n_failure": 10,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": -0.14,
+                "median_strength_pct": -0.04,
+                "mean_return_pct": -0.14,
+                "n_high_above_entry": 18
+              },
+              "10": {
+                "n_complete": 20,
+                "n_incomplete": 0,
+                "n_success": 7,
+                "n_failure": 13,
+                "success_rate_pct": 35.0,
+                "mean_strength_pct": -1.8,
+                "median_strength_pct": -1.14,
+                "mean_return_pct": -1.8,
+                "n_high_above_entry": 20
+              }
+            },
+            "conditions": [
+              "supertrend_bullish",
+              "above_cloud"
+            ]
+          },
+          {
+            "n_events": 9,
+            "horizons": {
+              "1": {
+                "n_complete": 9,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 5,
+                "success_rate_pct": 44.44,
+                "mean_strength_pct": 0.14,
+                "median_strength_pct": -1.77,
+                "mean_return_pct": 0.14,
+                "n_high_above_entry": 7
+              },
+              "3": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 4,
+                "n_failure": 4,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": 1.09,
+                "median_strength_pct": -1.07,
+                "mean_return_pct": 1.09,
+                "n_high_above_entry": 6
+              },
+              "5": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 4,
+                "n_failure": 4,
+                "success_rate_pct": 50.0,
+                "mean_strength_pct": 1.93,
+                "median_strength_pct": 2.2,
+                "mean_return_pct": 1.93,
+                "n_high_above_entry": 7
+              },
+              "10": {
+                "n_complete": 8,
+                "n_incomplete": 1,
+                "n_success": 6,
+                "n_failure": 2,
+                "success_rate_pct": 75.0,
+                "mean_strength_pct": 3.89,
+                "median_strength_pct": 5.79,
+                "mean_return_pct": 3.89,
+                "n_high_above_entry": 7
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          }
+        ],
+        "incomplete_event_dates": [
+          "2026-09-08"
+        ],
+        "warnings": [
+          "FEW_EVENTS:supertrend_bearish+below_cloud",
+          "INCOMPLETE_FORWARD_WINDOWS_EXCLUDED"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "TCELL",
+        "as_of": "2026-09-10",
+        "analysis_id": "ca55727bd695"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "[E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bearish+below_cloud"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "TECHNICAL_REVERSAL_CANDIDATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E3] TCELL için 2025-01-01 – 2026-09-10 döneminde fiyatın KAMA'yı yukarı kesmesi (kama_cross_up) 41 kez gerçekleşti. Penceresi tamamlanan 40 olayın 21 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 21 başarı / 20 başarısızlık (%51,22), ortalama dönüş gücü %-0,17; 3 gün: 21 başarı / 19 başarısızlık (%52,5), ortalama dönüş gücü %0,31; 5 gün: 21 başarı / 19 başarısızlık (%52,5), ortalama dönüş gücü %0,49; 10 gün: 18 başarı / 22 başarısızlık (%45), ortalama dönüş gücü %-0,22. Birleşik koşul (supertrend_bullish + above_cloud): 20 olay; 5 gün: 10 başarı / 10 başarısızlık (%50), ortalama dönüş gücü %-0,14. Birleşik koşul (supertrend_bearish + below_cloud): 9 olay; 5 gün: 4 başarı / 4 başarısızlık (%50), ortalama dönüş gücü %1,93. Son 1 olayın ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 49,5347, Supertrend bearish, bulut konumu below. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 38,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:51:39.756+00:00",
+    "finished_at": "2026-11-27T13:53:56.601+00:00"
+  }
+}

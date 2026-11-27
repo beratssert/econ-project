@@ -1,0 +1,1145 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "2bf95c45ce40",
+  "scenario": "catch_up",
+  "question": "Sağlık sektöründe (ECILC, MPARK) 10 Eylül 2026 kadar olan son 40 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 1 Ocak 2025 – 10 Eylül 2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-actions) İzin verilen analitik durumlar: Sistem al/sat emri vermez; yalnız şu eğitim amaçlı durumlardan biri verilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE. Kanıt yetersizse INVESTIGATE, veri güvenilmezse ANALYSIS_UNSAFE seçilir.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-actions) İzin verilen analitik durumlar: Sistem al/sat emri vermez; yalnız şu eğitim amaçlı durumlardan biri verilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE. Kanıt yetersizse INVESTIGATE, veri güvenilmezse ANALYSIS_UNSAFE seçilir.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Sağlık sektöründe (ECILC, MPARK) 10 Eylül 2026 kadar olan son 40 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 1 Ocak 2025 – 10 Eylül 2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: Sağlık sektöründe (ECILC, MPARK) 10 Eylül 2026 kadar olan son 40 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 1 Ocak 2025 – 10 Eylül 2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=ECILC, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=MPARK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] rank_sector_relative_strength(as_of=2026-09-10, peers=['ECILC', 'MPARK'], window=40) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-09-10\",\"window\":40,\"window_start\":\"2026-07-16\",\"members\":[{\"ticker\":\"ECILC\",\"ret_pct\":-4.66,\"gap_vs_group_median_pct\":-3.9,\"loo_median_ret_pct\":3.14,\"gap_vs_loo_median_pct\":-7.8,\"rel_xu100_pct\":-5.66,\"rank_from_bottom\":1},{\"ticker\":\"MPARK\",\"ret_pct\":3.14,\"gap_vs_group_median_pct\":3.9,\"loo_median_ret_pct\":-4.66,\"gap_vs_loo_median_pct\":7.8,\"rel_xu100_pct\":2.14,\"rank_from_bottom\":2}],\"group_median_ret_pct\":-0.76,\"sector_strong\":false,\"xu100_ret_pct\":1.0,\"most_lagging\":\"ECILC\",\"most_lagging_gap_pct\":-3.9,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E4] calculate_fundamental_change(ticker=ECILC, as_of=2026-09-10) -> {\"ticker\":\"ECILC\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E5] calculate_fundamental_change(ticker=MPARK, as_of=2026-09-10) -> {\"ticker\":\"MPARK\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E6] get_macro_context(as_of=2026-09-10) -> {\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}}\n[E7] run_backtest(strategy=catch_up, peers=['ECILC', 'MPARK'], start=2025-01-01, end=2026-09-10, window=40, horizons=[5, 10, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"ECILC\",\"MPARK\"],\"ticker\":null,\"start\":\"2025-01-01\",\"end\":\"2026-09-10\",\"window\":40,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":22,\"horizons\":{\"5\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":6,\"closed_rate_pct\":28.57,\"n_narrowed\":12,\"hit_rate_pct\":57.14,\"n_false_positive\":9,\"false_positive_rate_pct\":42.86,\"mean_rel_pct\":1.28,\"median_rel_pct\":3.25,\"mean_raw_after_cost_pct\":0.84},\"10\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":5,\"closed_rate_pct\":23.81,\"n_narrowed\":11,\"hit_rate_pct\":52.38,\"n_false_positive\":10,\"false_positive_rate_pct\":47.62,\"mean_rel_pct\":-1.13,\"median_rel_pct\":2.7,\"mean_raw_after_cost_pct\":0.56},\"20\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":6,\"closed_rate_pct\":28.57,\"n_narrowed\":12,\"hit_rate_pct\":57.14,\"n_false_positive\":9,\"false_positive_rate_pct\":42.86,\"mean_rel_pct\":-0.99,\"median_rel_pct\":0.6,\"mean_raw_after_cost_pct\":2.04}},\"recent_signals\":[{\"date\":\"2025-10-02\",\"ticker\":\"MPARK\",\"gap_pct\":-41.24,\"group_median_ret_pct\":36.15,\"sector_strong\":true,\"raw_5d_pct\":6.22,\"rel_5d_pct\":3.46,\"raw_10d_pct\":-0.23,\"rel_10d_pct\":-9.54,\"raw_20d_pct\":4.37,\"rel_20d_pct\":9.24},{\"date\":\"2025-10-31\",\"ticker\":\"MPARK\",\"gap_pct\":-29.4,\"group_median_ret_pct\":22.53,\"sector_strong\":true,\"raw_5d_pct\":0.0,\"rel_5d_pct\":6.71,\"raw_10d_pct\":-8.53,\"rel_10d_pct\":-19.91,\"raw_20d_pct\":-4.63,\"rel_20d_pct\":-9.87},{\"date\":\"2025-12-03\",\"ticker\":\"MPARK\",\"gap_pct\":-3.64,\"group_median_ret_pct\":-1.32,\"sector_strong\":false,\"raw_5d_pct\":8.44,\"rel_5d_pct\":9.7,\"raw_10d_pct\":14.18,\"rel_10d_pct\":17.08,\"raw_20d_pct\":18.36,\"rel_20d_pct\":23.08},{\"date\":\"2026-02-09\",\"ticker\":\"MPARK\",\"gap_pct\":-5.48,\"group_median_ret_pct\":32.91,\"sector_strong\":true,\"raw_5d_pct\":-0.27,\"rel_5d_pct\":-8.69,\"raw_10d_pct\":1.61,\"rel_10d_pct\":4.58,\"raw_20d_pct\":-4.35,\"rel_20d_pct\":0.6},{\"date\":\"2026-03-13\",\"ticker\":\"MPARK\",\"gap_pct\":-8.92,\"group_median_ret_pct\":8.75,\"sector_strong\":true,\"raw_5d_pct\":-3.24,\"rel_5d_pct\":-3.94,\"raw_10d_pct\":-3.3,\"rel_10d_pct\":5.1,\"raw_20d_pct\":4.55,\"rel_20d_pct\":17.18}],\"incomplete_signal_dates\":[\"2026-09-10\"],\"warnings\":[\"FEW_SIGNALS_10D\",\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E8] check_data_quality(ticker=ECILC, as_of=2026-09-10, analysis_id=2bf95c45ce40) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E9] check_data_quality(ticker=MPARK, as_of=2026-09-10, analysis_id=2bf95c45ce40) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E3] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E7] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı; [E7] küçük örneklem uyarısı: FEW_SIGNALS_10D; [E7] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E7] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-actions) İzin verilen analitik durumlar: Sistem al/sat emri vermez; yalnız şu eğitim amaçlı durumlardan biri verilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE. Kanıt yetersizse INVESTIGATE, veri güvenilmezse ANALYSIS_UNSAFE seçilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Sağlık sektöründe (ECILC, MPARK) 10 Eylül 2026 kadar olan son 40 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 1 Ocak 2025 – 10 Eylül 2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?"
+        }
+      ],
+      "response": "{\"scenario\": \"catch_up\", \"calls\": [{\"name\": \"rank_sector_relative_strength\", \"arguments\": {\"as_of\": \"2026-09-10\", \"peers\": [\"ECILC\", \"MPARK\"], \"window\": 40}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"ECILC\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"MPARK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"run_backtest\", \"arguments\": {\"strategy\": \"catch_up\", \"peers\": [\"ECILC\", \"MPARK\"], \"start\": \"2025-01-01\", \"end\": \"2026-09-10\", \"window\": 40, \"horizons\": [5, 10, 20]}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"ECILC\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"MPARK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"as_of\": \"2026-09-10\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:39:33.223+00:00",
+      "finished_at": "2026-11-27T13:40:28.586+00:00",
+      "latency_s": 55.363,
+      "input_tokens": 1606,
+      "output_tokens": 317,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (rule-actions) İzin verilen analitik durumlar: Sistem al/sat emri vermez; yalnız şu eğitim amaçlı durumlardan biri verilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, TECHNICAL_REVERSAL_CANDIDATE, FUNDAMENTAL_IMPROVEMENT_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE. Kanıt yetersizse INVESTIGATE, veri güvenilmezse ANALYSIS_UNSAFE seçilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: Sağlık sektöründe (ECILC, MPARK) 10 Eylül 2026 kadar olan son 40 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 1 Ocak 2025 – 10 Eylül 2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=ECILC, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=MPARK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] rank_sector_relative_strength(as_of=2026-09-10, peers=['ECILC', 'MPARK'], window=40) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-09-10\",\"window\":40,\"window_start\":\"2026-07-16\",\"members\":[{\"ticker\":\"ECILC\",\"ret_pct\":-4.66,\"gap_vs_group_median_pct\":-3.9,\"loo_median_ret_pct\":3.14,\"gap_vs_loo_median_pct\":-7.8,\"rel_xu100_pct\":-5.66,\"rank_from_bottom\":1},{\"ticker\":\"MPARK\",\"ret_pct\":3.14,\"gap_vs_group_median_pct\":3.9,\"loo_median_ret_pct\":-4.66,\"gap_vs_loo_median_pct\":7.8,\"rel_xu100_pct\":2.14,\"rank_from_bottom\":2}],\"group_median_ret_pct\":-0.76,\"sector_strong\":false,\"xu100_ret_pct\":1.0,\"most_lagging\":\"ECILC\",\"most_lagging_gap_pct\":-3.9,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E4] calculate_fundamental_change(ticker=ECILC, as_of=2026-09-10) -> {\"ticker\":\"ECILC\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E5] calculate_fundamental_change(ticker=MPARK, as_of=2026-09-10) -> {\"ticker\":\"MPARK\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E6] get_macro_context(as_of=2026-09-10) -> {\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}}\n[E7] run_backtest(strategy=catch_up, peers=['ECILC', 'MPARK'], start=2025-01-01, end=2026-09-10, window=40, horizons=[5, 10, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"ECILC\",\"MPARK\"],\"ticker\":null,\"start\":\"2025-01-01\",\"end\":\"2026-09-10\",\"window\":40,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":22,\"horizons\":{\"5\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":6,\"closed_rate_pct\":28.57,\"n_narrowed\":12,\"hit_rate_pct\":57.14,\"n_false_positive\":9,\"false_positive_rate_pct\":42.86,\"mean_rel_pct\":1.28,\"median_rel_pct\":3.25,\"mean_raw_after_cost_pct\":0.84},\"10\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":5,\"closed_rate_pct\":23.81,\"n_narrowed\":11,\"hit_rate_pct\":52.38,\"n_false_positive\":10,\"false_positive_rate_pct\":47.62,\"mean_rel_pct\":-1.13,\"median_rel_pct\":2.7,\"mean_raw_after_cost_pct\":0.56},\"20\":{\"n_complete\":21,\"n_incomplete\":1,\"n_closed\":6,\"closed_rate_pct\":28.57,\"n_narrowed\":12,\"hit_rate_pct\":57.14,\"n_false_positive\":9,\"false_positive_rate_pct\":42.86,\"mean_rel_pct\":-0.99,\"median_rel_pct\":0.6,\"mean_raw_after_cost_pct\":2.04}},\"recent_signals\":[{\"date\":\"2025-10-02\",\"ticker\":\"MPARK\",\"gap_pct\":-41.24,\"group_median_ret_pct\":36.15,\"sector_strong\":true,\"raw_5d_pct\":6.22,\"rel_5d_pct\":3.46,\"raw_10d_pct\":-0.23,\"rel_10d_pct\":-9.54,\"raw_20d_pct\":4.37,\"rel_20d_pct\":9.24},{\"date\":\"2025-10-31\",\"ticker\":\"MPARK\",\"gap_pct\":-29.4,\"group_median_ret_pct\":22.53,\"sector_strong\":true,\"raw_5d_pct\":0.0,\"rel_5d_pct\":6.71,\"raw_10d_pct\":-8.53,\"rel_10d_pct\":-19.91,\"raw_20d_pct\":-4.63,\"rel_20d_pct\":-9.87},{\"date\":\"2025-12-03\",\"ticker\":\"MPARK\",\"gap_pct\":-3.64,\"group_median_ret_pct\":-1.32,\"sector_strong\":false,\"raw_5d_pct\":8.44,\"rel_5d_pct\":9.7,\"raw_10d_pct\":14.18,\"rel_10d_pct\":17.08,\"raw_20d_pct\":18.36,\"rel_20d_pct\":23.08},{\"date\":\"2026-02-09\",\"ticker\":\"MPARK\",\"gap_pct\":-5.48,\"group_median_ret_pct\":32.91,\"sector_strong\":true,\"raw_5d_pct\":-0.27,\"rel_5d_pct\":-8.69,\"raw_10d_pct\":1.61,\"rel_10d_pct\":4.58,\"raw_20d_pct\":-4.35,\"rel_20d_pct\":0.6},{\"date\":\"2026-03-13\",\"ticker\":\"MPARK\",\"gap_pct\":-8.92,\"group_median_ret_pct\":8.75,\"sector_strong\":true,\"raw_5d_pct\":-3.24,\"rel_5d_pct\":-3.94,\"raw_10d_pct\":-3.3,\"rel_10d_pct\":5.1,\"raw_20d_pct\":4.55,\"rel_20d_pct\":17.18}],\"incomplete_signal_dates\":[\"2026-09-10\"],\"warnings\":[\"FEW_SIGNALS_10D\",\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E8] check_data_quality(ticker=ECILC, as_of=2026-09-10, analysis_id=2bf95c45ce40) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E9] check_data_quality(ticker=MPARK, as_of=2026-09-10, analysis_id=2bf95c45ce40) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E3] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E7] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı; [E7] küçük örneklem uyarısı: FEW_SIGNALS_10D; [E7] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E7] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E3] 2026-09-10 itibarıyla son 40 işlem gününde grubun medyan getirisi %-0,76; en çok geride kalan hisse ECILC: getirisi %-4,66, medyana göre farkı -3,9 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E7] 2025-01-01 – 2026-09-10 döneminde grupta en az %3 geride kalma koşulunu sağlayan 22 sinyal bulundu. 5 gün: 21 tamamlanmış sinyalden 12 tanesinde fark daraldı (isabet %57,14), 6 tanesinde tamamen kapandı; yanlış pozitif 9 (%42,86), ortalama göreli getiri %1,28. 10 gün: 21 tamamlanmış sinyalden 11 tanesinde fark daraldı (isabet %52,38), 5 tanesinde tamamen kapandı; yanlış pozitif 10 (%47,62), ortalama göreli getiri %-1,13. 20 gün: 21 tamamlanmış sinyalden 12 tanesinde fark daraldı (isabet %57,14), 6 tanesinde tamamen kapandı; yanlış pozitif 9 (%42,86), ortalama göreli getiri %-0,99. 1 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. ECILC için veri setinde bilanço yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E6] Makro: politika faizi %37, USD/TRY 20 günlük değişimi %1,52; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2]. ECILC bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:40:28.685+00:00",
+      "finished_at": "2026-11-27T13:42:09.943+00:00",
+      "latency_s": 101.258,
+      "input_tokens": 3045,
+      "output_tokens": 565,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 38.1151
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.0317
+        },
+        {
+          "id": "rule-actions",
+          "title": "İzin verilen analitik durumlar",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 13.4248
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 38.1151
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 23.0317
+        },
+        {
+          "id": "rule-actions",
+          "title": "İzin verilen analitik durumlar",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 13.4248
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "catch_up",
+    "calls": [
+      {
+        "name": "rank_sector_relative_strength",
+        "arguments": {
+          "as_of": "2026-09-10",
+          "peers": [
+            "ECILC",
+            "MPARK"
+          ],
+          "window": 40
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "ECILC",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "MPARK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "run_backtest",
+        "arguments": {
+          "strategy": "catch_up",
+          "peers": [
+            "ECILC",
+            "MPARK"
+          ],
+          "start": "2025-01-01",
+          "end": "2026-09-10",
+          "window": 40,
+          "horizons": [
+            5,
+            10,
+            20
+          ]
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "ECILC",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "MPARK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "as_of": "2026-09-10"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.592+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.598+00:00",
+      "duration_s": 0.0057
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.598+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.598+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "rank_sector_relative_strength",
+      "arguments": {
+        "as_of": "2026-09-10",
+        "peers": [
+          "ECILC",
+          "MPARK"
+        ],
+        "window": 40
+      },
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.598+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "peer_group",
+        "as_of": "2026-09-10",
+        "window": 40,
+        "window_start": "2026-07-16",
+        "members": [
+          {
+            "ticker": "ECILC",
+            "ret": -0.046605,
+            "gap_vs_group_median": -0.039018,
+            "loo_median_ret": 0.031432,
+            "gap_vs_loo_median": -0.078036,
+            "rel_xu100": -0.056611,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "MPARK",
+            "ret": 0.031432,
+            "gap_vs_group_median": 0.039018,
+            "loo_median_ret": -0.046605,
+            "gap_vs_loo_median": 0.078036,
+            "rel_xu100": 0.021426,
+            "rank_from_bottom": 2
+          }
+        ],
+        "group_median_ret": -0.007586,
+        "sector_strong": false,
+        "xu100_ret": 0.010006,
+        "most_lagging": "ECILC",
+        "most_lagging_gap": -0.039018,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.639+00:00",
+      "duration_s": 0.0415
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.639+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.645+00:00",
+      "duration_s": 0.0057
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.645+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.646+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.646+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "as_of": "2026-09-10",
+        "values": {
+          "usd_try": 48.3905,
+          "eur_try": 56.306,
+          "policy_rate": 37.0,
+          "fed_upper": 3.75,
+          "fed_lower": 3.5,
+          "cpi_index": 134.75,
+          "usd_try_chg_20d": 0.015161,
+          "eur_try_chg_20d": 0.02377,
+          "policy_rate_chg_3m": 0.0,
+          "cpi_yoy": 31.501903,
+          "cpi_mom": 1.844154,
+          "real_policy_rate": 5.498097
+        },
+        "observations": {
+          "usd_try": {
+            "obs_date": "2026-09-10",
+            "available_from": "2026-09-10"
+          },
+          "eur_try": {
+            "obs_date": "2026-09-10",
+            "available_from": "2026-09-10"
+          },
+          "policy_rate": {
+            "obs_date": "2026-01-23",
+            "available_from": "2026-01-23"
+          },
+          "fed_upper": {
+            "obs_date": "2026-09-10",
+            "available_from": "2026-09-10"
+          },
+          "fed_lower": {
+            "obs_date": "2026-09-10",
+            "available_from": "2026-09-10"
+          },
+          "cpi_index": {
+            "obs_date": "2026-08-01",
+            "available_from": "2026-09-03"
+          }
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "on_hold",
+          "hard_risk": false
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.654+00:00",
+      "duration_s": 0.0082
+    },
+    {
+      "name": "run_backtest",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "ECILC",
+          "MPARK"
+        ],
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "window": 40,
+        "horizons": [
+          5,
+          10,
+          20
+        ]
+      },
+      "state": "RUN_BACKTEST",
+      "source": "model",
+      "started_at": "2026-11-27T13:40:28.654+00:00",
+      "date_range": {
+        "start": "2025-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "strategy": "catch_up",
+        "members": [
+          "ECILC",
+          "MPARK"
+        ],
+        "ticker": null,
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "window": 40,
+        "min_gap": 0.03,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "signal_definition": "40-session return at least 0.0300 below the group median",
+        "outcome_definition": "return from the close after the signal over h sessions minus the median return of the other members; closed = relative return >= gap size",
+        "cost_round_trip": 0.005,
+        "n_signals": 22,
+        "horizons": {
+          "5": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 6,
+            "closed_rate": 0.285714,
+            "n_narrowed": 12,
+            "hit_rate": 0.571429,
+            "n_false_positive": 9,
+            "false_positive_rate": 0.428571,
+            "mean_rel": 0.012777,
+            "median_rel": 0.032477,
+            "mean_raw_after_cost": 0.008398
+          },
+          "10": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 5,
+            "closed_rate": 0.238095,
+            "n_narrowed": 11,
+            "hit_rate": 0.52381,
+            "n_false_positive": 10,
+            "false_positive_rate": 0.47619,
+            "mean_rel": -0.011314,
+            "median_rel": 0.027047,
+            "mean_raw_after_cost": 0.005555
+          },
+          "20": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 6,
+            "closed_rate": 0.285714,
+            "n_narrowed": 12,
+            "hit_rate": 0.571429,
+            "n_false_positive": 9,
+            "false_positive_rate": 0.428571,
+            "mean_rel": -0.00991,
+            "median_rel": 0.006044,
+            "mean_raw_after_cost": 0.020417
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-10-02",
+            "ticker": "MPARK",
+            "gap": -0.412428,
+            "group_median_ret": 0.361451,
+            "sector_strong": true,
+            "raw_5d": 0.062164,
+            "rel_5d": 0.034567,
+            "raw_10d": -0.002302,
+            "rel_10d": -0.095376,
+            "raw_20d": 0.043745,
+            "rel_20d": 0.092447
+          },
+          {
+            "date": "2025-10-31",
+            "ticker": "MPARK",
+            "gap": -0.293951,
+            "group_median_ret": 0.225344,
+            "sector_strong": true,
+            "raw_5d": 0.0,
+            "rel_5d": 0.067122,
+            "raw_10d": -0.085294,
+            "rel_10d": -0.19906,
+            "raw_20d": -0.046324,
+            "rel_20d": -0.098656
+          },
+          {
+            "date": "2025-12-03",
+            "ticker": "MPARK",
+            "gap": -0.036417,
+            "group_median_ret": -0.013213,
+            "sector_strong": false,
+            "raw_5d": 0.084431,
+            "rel_5d": 0.096959,
+            "raw_10d": 0.141751,
+            "rel_10d": 0.170794,
+            "raw_20d": 0.183579,
+            "rel_20d": 0.230845
+          },
+          {
+            "date": "2026-02-09",
+            "ticker": "MPARK",
+            "gap": -0.054752,
+            "group_median_ret": 0.329057,
+            "sector_strong": true,
+            "raw_5d": -0.002685,
+            "rel_5d": -0.086913,
+            "raw_10d": 0.016112,
+            "rel_10d": 0.045839,
+            "raw_20d": -0.043502,
+            "rel_20d": 0.006044
+          },
+          {
+            "date": "2026-03-13",
+            "ticker": "MPARK",
+            "gap": -0.089222,
+            "group_median_ret": 0.087477,
+            "sector_strong": true,
+            "raw_5d": -0.032386,
+            "rel_5d": -0.039379,
+            "raw_10d": -0.032955,
+            "rel_10d": 0.050961,
+            "raw_20d": 0.045455,
+            "rel_20d": 0.171766
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2026-09-10"
+        ],
+        "warnings": [
+          "FEW_SIGNALS_10D",
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution": "signal at close t, entry at close t+1, exit h sessions later",
+        "execution_lag": 1,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.684+00:00",
+      "duration_s": 0.03
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "analysis_id": "2bf95c45ce40"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:40:28.684+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.684+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10",
+        "analysis_id": "2bf95c45ce40"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:40:28.684+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:40:28.684+00:00",
+      "duration_s": 0.0
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "rank_sector_relative_strength",
+      "source": "model",
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "arguments": {
+        "as_of": "2026-09-10",
+        "peers": [
+          "ECILC",
+          "MPARK"
+        ],
+        "window": 40
+      },
+      "shown_to_model": {
+        "mode": "peer_group",
+        "as_of": "2026-09-10",
+        "window": 40,
+        "window_start": "2026-07-16",
+        "members": [
+          {
+            "ticker": "ECILC",
+            "ret_pct": -4.66,
+            "gap_vs_group_median_pct": -3.9,
+            "loo_median_ret_pct": 3.14,
+            "gap_vs_loo_median_pct": -7.8,
+            "rel_xu100_pct": -5.66,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "MPARK",
+            "ret_pct": 3.14,
+            "gap_vs_group_median_pct": 3.9,
+            "loo_median_ret_pct": -4.66,
+            "gap_vs_loo_median_pct": 7.8,
+            "rel_xu100_pct": 2.14,
+            "rank_from_bottom": 2
+          }
+        ],
+        "group_median_ret_pct": -0.76,
+        "sector_strong": false,
+        "xu100_ret_pct": 1.0,
+        "most_lagging": "ECILC",
+        "most_lagging_gap_pct": -3.9,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "available": false
+      }
+    },
+    {
+      "id": "E5",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10",
+        "available": false
+      }
+    },
+    {
+      "id": "E6",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "as_of": "2026-09-10",
+        "values": {
+          "usd_try": 48.3905,
+          "eur_try": 56.306,
+          "policy_rate": 37.0,
+          "fed_upper": 3.75,
+          "fed_lower": 3.5,
+          "cpi_index": 134.75,
+          "usd_try_chg_20d_pct": 1.52,
+          "eur_try_chg_20d_pct": 2.38,
+          "policy_rate_chg_3m": 0.0,
+          "cpi_yoy": 31.5019,
+          "cpi_mom": 1.8442,
+          "real_policy_rate": 5.4981
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "on_hold",
+          "hard_risk": false
+        }
+      }
+    },
+    {
+      "id": "E7",
+      "tool": "run_backtest",
+      "source": "model",
+      "state": "RUN_BACKTEST",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "ECILC",
+          "MPARK"
+        ],
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "window": 40,
+        "horizons": [
+          5,
+          10,
+          20
+        ]
+      },
+      "shown_to_model": {
+        "strategy": "catch_up",
+        "members": [
+          "ECILC",
+          "MPARK"
+        ],
+        "ticker": null,
+        "start": "2025-01-01",
+        "end": "2026-09-10",
+        "window": 40,
+        "min_gap_pct": 3.0,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "cost_round_trip_pct": 0.5,
+        "n_signals": 22,
+        "horizons": {
+          "5": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 6,
+            "closed_rate_pct": 28.57,
+            "n_narrowed": 12,
+            "hit_rate_pct": 57.14,
+            "n_false_positive": 9,
+            "false_positive_rate_pct": 42.86,
+            "mean_rel_pct": 1.28,
+            "median_rel_pct": 3.25,
+            "mean_raw_after_cost_pct": 0.84
+          },
+          "10": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 5,
+            "closed_rate_pct": 23.81,
+            "n_narrowed": 11,
+            "hit_rate_pct": 52.38,
+            "n_false_positive": 10,
+            "false_positive_rate_pct": 47.62,
+            "mean_rel_pct": -1.13,
+            "median_rel_pct": 2.7,
+            "mean_raw_after_cost_pct": 0.56
+          },
+          "20": {
+            "n_complete": 21,
+            "n_incomplete": 1,
+            "n_closed": 6,
+            "closed_rate_pct": 28.57,
+            "n_narrowed": 12,
+            "hit_rate_pct": 57.14,
+            "n_false_positive": 9,
+            "false_positive_rate_pct": 42.86,
+            "mean_rel_pct": -0.99,
+            "median_rel_pct": 0.6,
+            "mean_raw_after_cost_pct": 2.04
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-10-02",
+            "ticker": "MPARK",
+            "gap_pct": -41.24,
+            "group_median_ret_pct": 36.15,
+            "sector_strong": true,
+            "raw_5d_pct": 6.22,
+            "rel_5d_pct": 3.46,
+            "raw_10d_pct": -0.23,
+            "rel_10d_pct": -9.54,
+            "raw_20d_pct": 4.37,
+            "rel_20d_pct": 9.24
+          },
+          {
+            "date": "2025-10-31",
+            "ticker": "MPARK",
+            "gap_pct": -29.4,
+            "group_median_ret_pct": 22.53,
+            "sector_strong": true,
+            "raw_5d_pct": 0.0,
+            "rel_5d_pct": 6.71,
+            "raw_10d_pct": -8.53,
+            "rel_10d_pct": -19.91,
+            "raw_20d_pct": -4.63,
+            "rel_20d_pct": -9.87
+          },
+          {
+            "date": "2025-12-03",
+            "ticker": "MPARK",
+            "gap_pct": -3.64,
+            "group_median_ret_pct": -1.32,
+            "sector_strong": false,
+            "raw_5d_pct": 8.44,
+            "rel_5d_pct": 9.7,
+            "raw_10d_pct": 14.18,
+            "rel_10d_pct": 17.08,
+            "raw_20d_pct": 18.36,
+            "rel_20d_pct": 23.08
+          },
+          {
+            "date": "2026-02-09",
+            "ticker": "MPARK",
+            "gap_pct": -5.48,
+            "group_median_ret_pct": 32.91,
+            "sector_strong": true,
+            "raw_5d_pct": -0.27,
+            "rel_5d_pct": -8.69,
+            "raw_10d_pct": 1.61,
+            "rel_10d_pct": 4.58,
+            "raw_20d_pct": -4.35,
+            "rel_20d_pct": 0.6
+          },
+          {
+            "date": "2026-03-13",
+            "ticker": "MPARK",
+            "gap_pct": -8.92,
+            "group_median_ret_pct": 8.75,
+            "sector_strong": true,
+            "raw_5d_pct": -3.24,
+            "rel_5d_pct": -3.94,
+            "raw_10d_pct": -3.3,
+            "rel_10d_pct": 5.1,
+            "raw_20d_pct": 4.55,
+            "rel_20d_pct": 17.18
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2026-09-10"
+        ],
+        "warnings": [
+          "FEW_SIGNALS_10D",
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution_lag": 1
+      }
+    },
+    {
+      "id": "E8",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "ECILC",
+        "as_of": "2026-09-10",
+        "analysis_id": "2bf95c45ce40"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E9",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "MPARK",
+        "as_of": "2026-09-10",
+        "analysis_id": "2bf95c45ce40"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok)",
+    "[E3] küçük örneklem uyarısı: SMALL_PEER_GROUP",
+    "[E7] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı",
+    "[E7] küçük örneklem uyarısı: FEW_SIGNALS_10D",
+    "[E7] küçük örneklem uyarısı: FEW_SIGNALS_20D",
+    "[E7] küçük örneklem uyarısı: FEW_SIGNALS_5D"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E3] 2026-09-10 itibarıyla son 40 işlem gününde grubun medyan getirisi %-0,76; en çok geride kalan hisse ECILC: getirisi %-4,66, medyana göre farkı -3,9 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E7] 2025-01-01 – 2026-09-10 döneminde grupta en az %3 geride kalma koşulunu sağlayan 22 sinyal bulundu. 5 gün: 21 tamamlanmış sinyalden 12 tanesinde fark daraldı (isabet %57,14), 6 tanesinde tamamen kapandı; yanlış pozitif 9 (%42,86), ortalama göreli getiri %1,28. 10 gün: 21 tamamlanmış sinyalden 11 tanesinde fark daraldı (isabet %52,38), 5 tanesinde tamamen kapandı; yanlış pozitif 10 (%47,62), ortalama göreli getiri %-1,13. 20 gün: 21 tamamlanmış sinyalden 12 tanesinde fark daraldı (isabet %57,14), 6 tanesinde tamamen kapandı; yanlış pozitif 9 (%42,86), ortalama göreli getiri %-0,99. 1 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. ECILC için veri setinde bilanço yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E6] Makro: politika faizi %37, USD/TRY 20 günlük değişimi %1,52; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2]. ECILC bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 34,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E6",
+          "E7"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:39:33.222+00:00",
+    "finished_at": "2026-11-27T13:42:09.992+00:00"
+  }
+}

@@ -1,0 +1,1297 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "37b3bb1dcfaf",
+  "scenario": "catch_up",
+  "question": "05.05.2025 itibarıyla Kimya hisseleri (GUBRF, HEKTS, PETKM) arasında son 20 günde grubun gerisinde kalan hangisi? Bu geride kalma kalıcı mı geçici mi, temel veri ve makro açıdan değerlendir; 01.01.2024 – 05.05.2025 arası benzer durumların 5 ve 20 günlük isabet oranını ver.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (sector-chemicals-fertilizer) Sektör: gübre: gübre, tarım kimyasalları (Chemicals / Fertilizer). Çalışma evreni: GUBRF. Yalnız medyan için fiyat peer'ları: HEKTS. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "05.05.2025 itibarıyla Kimya hisseleri (GUBRF, HEKTS, PETKM) arasında son 20 günde grubun gerisinde kalan hangisi? Bu geride kalma kalıcı mı geçici mi, temel veri ve makro açıdan değerlendir; 01.01.2024 – 05.05.2025 arası benzer durumların 5 ve 20 günlük isabet oranını ver."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: 05.05.2025 itibarıyla Kimya hisseleri (GUBRF, HEKTS, PETKM) arasında son 20 günde grubun gerisinde kalan hangisi? Bu geride kalma kalıcı mı geçici mi, temel veri ve makro açıdan değerlendir; 01.01.2024 – 05.05.2025 arası benzer durumların 5 ve 20 günlük isabet oranını ver.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=GUBRF, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=HEKTS, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=PETKM, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] rank_sector_relative_strength(as_of=2025-05-05, peers=['GUBRF', 'HEKTS', 'PETKM'], window=20) -> {\"mode\":\"peer_group\",\"as_of\":\"2025-05-05\",\"window\":20,\"window_start\":\"2025-04-03\",\"members\":[{\"ticker\":\"HEKTS\",\"ret_pct\":-5.9,\"gap_vs_group_median_pct\":-3.24,\"loo_median_ret_pct\":0.39,\"gap_vs_loo_median_pct\":-6.29,\"rel_xu100_pct\":-1.98,\"rank_from_bottom\":1},{\"ticker\":\"PETKM\",\"ret_pct\":-2.66,\"gap_vs_group_median_pct\":0.0,\"loo_median_ret_pct\":-1.23,\"gap_vs_loo_median_pct\":-1.43,\"rel_xu100_pct\":1.26,\"rank_from_bottom\":2},{\"ticker\":\"GUBRF\",\"ret_pct\":3.44,\"gap_vs_group_median_pct\":6.1,\"loo_median_ret_pct\":-4.28,\"gap_vs_loo_median_pct\":7.72,\"rel_xu100_pct\":7.37,\"rank_from_bottom\":3}],\"group_median_ret_pct\":-2.66,\"sector_strong\":false,\"xu100_ret_pct\":-3.92,\"most_lagging\":\"HEKTS\",\"most_lagging_gap_pct\":-3.24,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E5] calculate_fundamental_change(ticker=GUBRF, as_of=2025-05-05) -> {\"ticker\":\"GUBRF\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E6] calculate_fundamental_change(ticker=HEKTS, as_of=2025-05-05) -> {\"ticker\":\"HEKTS\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E7] calculate_fundamental_change(ticker=PETKM, as_of=2025-05-05) -> {\"ticker\":\"PETKM\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E8] get_macro_context(as_of=2025-05-05) -> {\"as_of\":\"2025-05-05\",\"values\":{\"usd_try\":38.3695,\"eur_try\":43.496,\"policy_rate\":46.0,\"fed_upper\":4.5,\"fed_lower\":4.25,\"cpi_index\":95.6,\"usd_try_chg_20d_pct\":1.36,\"eur_try_chg_20d_pct\":6.41,\"policy_rate_chg_3m\":1.0,\"cpi_yoy\":37.8515,\"cpi_mom\":2.995,\"real_policy_rate\":8.1485},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"tightening\",\"hard_risk\":false}}\n[E9] run_backtest(strategy=catch_up, peers=['GUBRF', 'HEKTS', 'PETKM'], start=2024-01-01, end=2025-05-05, window=20, horizons=[5, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"GUBRF\",\"HEKTS\",\"PETKM\"],\"ticker\":null,\"start\":\"2024-01-01\",\"end\":\"2025-05-05\",\"window\":20,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":24,\"horizons\":{\"5\":{\"n_complete\":23,\"n_incomplete\":1,\"n_closed\":5,\"closed_rate_pct\":21.74,\"n_narrowed\":13,\"hit_rate_pct\":56.52,\"n_false_positive\":10,\"false_positive_rate_pct\":43.48,\"mean_rel_pct\":-0.12,\"median_rel_pct\":0.96,\"mean_raw_after_cost_pct\":-0.99},\"20\":{\"n_complete\":22,\"n_incomplete\":2,\"n_closed\":5,\"closed_rate_pct\":22.73,\"n_narrowed\":8,\"hit_rate_pct\":36.36,\"n_false_positive\":14,\"false_positive_rate_pct\":63.64,\"mean_rel_pct\":-1.95,\"median_rel_pct\":-2.67,\"mean_raw_after_cost_pct\":-3.11}},\"recent_signals\":[{\"date\":\"2024-08-06\",\"ticker\":\"PETKM\",\"gap_pct\":-3.44,\"group_median_ret_pct\":-6.25,\"sector_strong\":false,\"raw_5d_pct\":1.24,\"rel_5d_pct\":2.55,\"raw_20d_pct\":10.94,\"rel_20d_pct\":5.06},{\"date\":\"2024-09-20\",\"ticker\":\"PETKM\",\"gap_pct\":-10.7,\"group_median_ret_pct\":7.12,\"sector_strong\":true,\"raw_5d_pct\":-3.74,\"rel_5d_pct\":-4.9,\"raw_20d_pct\":-20.9,\"rel_20d_pct\":-6.97},{\"date\":\"2024-11-22\",\"ticker\":\"PETKM\",\"gap_pct\":-7.52,\"group_median_ret_pct\":5.54,\"sector_strong\":true,\"raw_5d_pct\":1.35,\"rel_5d_pct\":-6.27,\"raw_20d_pct\":-1.24,\"rel_20d_pct\":-10.5},{\"date\":\"2025-01-03\",\"ticker\":\"PETKM\",\"gap_pct\":-3.27,\"group_median_ret_pct\":-0.71,\"sector_strong\":false,\"raw_5d_pct\":-7.68,\"rel_5d_pct\":-3.72,\"raw_20d_pct\":-11.7,\"rel_20d_pct\":-1.74},{\"date\":\"2025-04-25\",\"ticker\":\"PETKM\",\"gap_pct\":-4.14,\"group_median_ret_pct\":2.51,\"sector_strong\":true,\"raw_5d\":null,\"rel_5d\":null,\"raw_20d\":null,\"rel_20d\":null}],\"incomplete_signal_dates\":[\"2025-04-14\",\"2025-04-25\"],\"warnings\":[\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E10] check_data_quality(ticker=GUBRF, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E11] check_data_quality(ticker=HEKTS, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E12] check_data_quality(ticker=PETKM, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E4] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E9] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı; [E9] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E9] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (sector-chemicals-fertilizer) Sektör: gübre: gübre, tarım kimyasalları (Chemicals / Fertilizer). Çalışma evreni: GUBRF. Yalnız medyan için fiyat peer'ları: HEKTS. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "05.05.2025 itibarıyla Kimya hisseleri (GUBRF, HEKTS, PETKM) arasında son 20 günde grubun gerisinde kalan hangisi? Bu geride kalma kalıcı mı geçici mi, temel veri ve makro açıdan değerlendir; 01.01.2024 – 05.05.2025 arası benzer durumların 5 ve 20 günlük isabet oranını ver."
+        }
+      ],
+      "response": "{\"scenario\": \"catch_up\", \"calls\": [{\"name\": \"rank_sector_relative_strength\", \"arguments\": {\"as_of\": \"2025-05-05\", \"peers\": [\"GUBRF\", \"HEKTS\", \"PETKM\"], \"window\": 20}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"GUBRF\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"HEKTS\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"PETKM\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"run_backtest\", \"arguments\": {\"strategy\": \"catch_up\", \"peers\": [\"GUBRF\", \"HEKTS\", \"PETKM\"], \"start\": \"2024-01-01\", \"end\": \"2025-05-05\", \"window\": 20, \"horizons\": [5, 20]}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"GUBRF\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"HEKTS\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"PETKM\", \"as_of\": \"2025-05-05\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"as_of\": \"2025-05-05\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:36:59.163+00:00",
+      "finished_at": "2026-11-27T13:38:01.839+00:00",
+      "latency_s": 62.676,
+      "input_tokens": 1569,
+      "output_tokens": 397,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: 05.05.2025 itibarıyla Kimya hisseleri (GUBRF, HEKTS, PETKM) arasında son 20 günde grubun gerisinde kalan hangisi? Bu geride kalma kalıcı mı geçici mi, temel veri ve makro açıdan değerlendir; 01.01.2024 – 05.05.2025 arası benzer durumların 5 ve 20 günlük isabet oranını ver.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=GUBRF, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=HEKTS, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=PETKM, as_of=2025-05-05) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] rank_sector_relative_strength(as_of=2025-05-05, peers=['GUBRF', 'HEKTS', 'PETKM'], window=20) -> {\"mode\":\"peer_group\",\"as_of\":\"2025-05-05\",\"window\":20,\"window_start\":\"2025-04-03\",\"members\":[{\"ticker\":\"HEKTS\",\"ret_pct\":-5.9,\"gap_vs_group_median_pct\":-3.24,\"loo_median_ret_pct\":0.39,\"gap_vs_loo_median_pct\":-6.29,\"rel_xu100_pct\":-1.98,\"rank_from_bottom\":1},{\"ticker\":\"PETKM\",\"ret_pct\":-2.66,\"gap_vs_group_median_pct\":0.0,\"loo_median_ret_pct\":-1.23,\"gap_vs_loo_median_pct\":-1.43,\"rel_xu100_pct\":1.26,\"rank_from_bottom\":2},{\"ticker\":\"GUBRF\",\"ret_pct\":3.44,\"gap_vs_group_median_pct\":6.1,\"loo_median_ret_pct\":-4.28,\"gap_vs_loo_median_pct\":7.72,\"rel_xu100_pct\":7.37,\"rank_from_bottom\":3}],\"group_median_ret_pct\":-2.66,\"sector_strong\":false,\"xu100_ret_pct\":-3.92,\"most_lagging\":\"HEKTS\",\"most_lagging_gap_pct\":-3.24,\"warnings\":[\"SMALL_PEER_GROUP\"]}\n[E5] calculate_fundamental_change(ticker=GUBRF, as_of=2025-05-05) -> {\"ticker\":\"GUBRF\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E6] calculate_fundamental_change(ticker=HEKTS, as_of=2025-05-05) -> {\"ticker\":\"HEKTS\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E7] calculate_fundamental_change(ticker=PETKM, as_of=2025-05-05) -> {\"ticker\":\"PETKM\",\"as_of\":\"2025-05-05\",\"available\":false}\n[E8] get_macro_context(as_of=2025-05-05) -> {\"as_of\":\"2025-05-05\",\"values\":{\"usd_try\":38.3695,\"eur_try\":43.496,\"policy_rate\":46.0,\"fed_upper\":4.5,\"fed_lower\":4.25,\"cpi_index\":95.6,\"usd_try_chg_20d_pct\":1.36,\"eur_try_chg_20d_pct\":6.41,\"policy_rate_chg_3m\":1.0,\"cpi_yoy\":37.8515,\"cpi_mom\":2.995,\"real_policy_rate\":8.1485},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"tightening\",\"hard_risk\":false}}\n[E9] run_backtest(strategy=catch_up, peers=['GUBRF', 'HEKTS', 'PETKM'], start=2024-01-01, end=2025-05-05, window=20, horizons=[5, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"GUBRF\",\"HEKTS\",\"PETKM\"],\"ticker\":null,\"start\":\"2024-01-01\",\"end\":\"2025-05-05\",\"window\":20,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":24,\"horizons\":{\"5\":{\"n_complete\":23,\"n_incomplete\":1,\"n_closed\":5,\"closed_rate_pct\":21.74,\"n_narrowed\":13,\"hit_rate_pct\":56.52,\"n_false_positive\":10,\"false_positive_rate_pct\":43.48,\"mean_rel_pct\":-0.12,\"median_rel_pct\":0.96,\"mean_raw_after_cost_pct\":-0.99},\"20\":{\"n_complete\":22,\"n_incomplete\":2,\"n_closed\":5,\"closed_rate_pct\":22.73,\"n_narrowed\":8,\"hit_rate_pct\":36.36,\"n_false_positive\":14,\"false_positive_rate_pct\":63.64,\"mean_rel_pct\":-1.95,\"median_rel_pct\":-2.67,\"mean_raw_after_cost_pct\":-3.11}},\"recent_signals\":[{\"date\":\"2024-08-06\",\"ticker\":\"PETKM\",\"gap_pct\":-3.44,\"group_median_ret_pct\":-6.25,\"sector_strong\":false,\"raw_5d_pct\":1.24,\"rel_5d_pct\":2.55,\"raw_20d_pct\":10.94,\"rel_20d_pct\":5.06},{\"date\":\"2024-09-20\",\"ticker\":\"PETKM\",\"gap_pct\":-10.7,\"group_median_ret_pct\":7.12,\"sector_strong\":true,\"raw_5d_pct\":-3.74,\"rel_5d_pct\":-4.9,\"raw_20d_pct\":-20.9,\"rel_20d_pct\":-6.97},{\"date\":\"2024-11-22\",\"ticker\":\"PETKM\",\"gap_pct\":-7.52,\"group_median_ret_pct\":5.54,\"sector_strong\":true,\"raw_5d_pct\":1.35,\"rel_5d_pct\":-6.27,\"raw_20d_pct\":-1.24,\"rel_20d_pct\":-10.5},{\"date\":\"2025-01-03\",\"ticker\":\"PETKM\",\"gap_pct\":-3.27,\"group_median_ret_pct\":-0.71,\"sector_strong\":false,\"raw_5d_pct\":-7.68,\"rel_5d_pct\":-3.72,\"raw_20d_pct\":-11.7,\"rel_20d_pct\":-1.74},{\"date\":\"2025-04-25\",\"ticker\":\"PETKM\",\"gap_pct\":-4.14,\"group_median_ret_pct\":2.51,\"sector_strong\":true,\"raw_5d\":null,\"rel_5d\":null,\"raw_20d\":null,\"rel_20d\":null}],\"incomplete_signal_dates\":[\"2025-04-14\",\"2025-04-25\"],\"warnings\":[\"FEW_SIGNALS_20D\",\"FEW_SIGNALS_5D\"],\"execution_lag\":1}\n[E10] check_data_quality(ticker=GUBRF, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E11] check_data_quality(ticker=HEKTS, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E12] check_data_quality(ticker=PETKM, as_of=2026-09-10, analysis_id=37b3bb1dcfaf) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok); [E4] küçük örneklem uyarısı: SMALL_PEER_GROUP; [E9] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı; [E9] küçük örneklem uyarısı: FEW_SIGNALS_20D; [E9] küçük örneklem uyarısı: FEW_SIGNALS_5D\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E4] 2025-05-05 itibarıyla son 20 işlem gününde grubun medyan getirisi %-2,66; en çok geride kalan hisse HEKTS: getirisi %-5,9, medyana göre farkı -3,24 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E9] 2024-01-01 – 2025-05-05 döneminde grupta en az %3 geride kalma koşulunu sağlayan 24 sinyal bulundu. 5 gün: 23 tamamlanmış sinyalden 13 tanesinde fark daraldı (isabet %56,52), 5 tanesinde tamamen kapandı; yanlış pozitif 10 (%43,48), ortalama göreli getiri %-0,12. 20 gün: 22 tamamlanmış sinyalden 8 tanesinde fark daraldı (isabet %36,36), 5 tanesinde tamamen kapandı; yanlış pozitif 14 (%63,64), ortalama göreli getiri %-1,95. 2 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. HEKTS için veri setinde bilanço yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E8] Makro: politika faizi %46, USD/TRY 20 günlük değişimi %1,36; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. HEKTS bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:38:01.891+00:00",
+      "finished_at": "2026-11-27T13:39:33.108+00:00",
+      "latency_s": 91.217,
+      "input_tokens": 3123,
+      "output_tokens": 496,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 35.6373
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 18.1649
+        },
+        {
+          "id": "sector-chemicals-fertilizer",
+          "title": "Sektör: gübre",
+          "source": "config/universe.yaml",
+          "score": 11.1994
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 35.6373
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 18.1649
+        },
+        {
+          "id": "scenario-fundamental",
+          "title": "Senaryo 4: çeyreklik temel veri ve fiyat tepkisi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 10.5973
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "catch_up",
+    "calls": [
+      {
+        "name": "rank_sector_relative_strength",
+        "arguments": {
+          "as_of": "2025-05-05",
+          "peers": [
+            "GUBRF",
+            "HEKTS",
+            "PETKM"
+          ],
+          "window": 20
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "GUBRF",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "HEKTS",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "PETKM",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "run_backtest",
+        "arguments": {
+          "strategy": "catch_up",
+          "peers": [
+            "GUBRF",
+            "HEKTS",
+            "PETKM"
+          ],
+          "start": "2024-01-01",
+          "end": "2025-05-05",
+          "window": 20,
+          "horizons": [
+            5,
+            20
+          ]
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "GUBRF",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "HEKTS",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "PETKM",
+          "as_of": "2025-05-05"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "as_of": "2025-05-05"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.840+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.840+00:00",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.840+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.841+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.841+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.841+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "rank_sector_relative_strength",
+      "arguments": {
+        "as_of": "2025-05-05",
+        "peers": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "window": 20
+      },
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.841+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "peer_group",
+        "as_of": "2025-05-05",
+        "window": 20,
+        "window_start": "2025-04-03",
+        "members": [
+          {
+            "ticker": "HEKTS",
+            "ret": -0.059006,
+            "gap_vs_group_median": -0.03242,
+            "loo_median_ret": 0.003916,
+            "gap_vs_loo_median": -0.062923,
+            "rel_xu100": -0.019773,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "PETKM",
+            "ret": -0.026586,
+            "gap_vs_group_median": 0.0,
+            "loo_median_ret": -0.012294,
+            "gap_vs_loo_median": -0.014292,
+            "rel_xu100": 0.012647,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "GUBRF",
+            "ret": 0.034419,
+            "gap_vs_group_median": 0.061005,
+            "loo_median_ret": -0.042796,
+            "gap_vs_loo_median": 0.077215,
+            "rel_xu100": 0.073652,
+            "rank_from_bottom": 3
+          }
+        ],
+        "group_median_ret": -0.026586,
+        "sector_strong": false,
+        "xu100_ret": -0.039233,
+        "most_lagging": "HEKTS",
+        "most_lagging_gap": -0.03242,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.850+00:00",
+      "duration_s": 0.0095
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.850+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.853+00:00",
+      "duration_s": 0.0026
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.853+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.854+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.854+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.855+00:00",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "as_of": "2025-05-05"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.855+00:00",
+      "date_range": {
+        "as_of": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "as_of": "2025-05-05",
+        "values": {
+          "usd_try": 38.3695,
+          "eur_try": 43.496,
+          "policy_rate": 46.0,
+          "fed_upper": 4.5,
+          "fed_lower": 4.25,
+          "cpi_index": 95.6,
+          "usd_try_chg_20d": 0.013567,
+          "eur_try_chg_20d": 0.064133,
+          "policy_rate_chg_3m": 1.0,
+          "cpi_yoy": 37.851478,
+          "cpi_mom": 2.995044,
+          "real_policy_rate": 8.148522
+        },
+        "observations": {
+          "usd_try": {
+            "obs_date": "2025-05-05",
+            "available_from": "2025-05-05"
+          },
+          "eur_try": {
+            "obs_date": "2025-05-05",
+            "available_from": "2025-05-05"
+          },
+          "policy_rate": {
+            "obs_date": "2025-04-18",
+            "available_from": "2025-04-18"
+          },
+          "fed_upper": {
+            "obs_date": "2025-05-05",
+            "available_from": "2025-05-05"
+          },
+          "fed_lower": {
+            "obs_date": "2025-05-05",
+            "available_from": "2025-05-05"
+          },
+          "cpi_index": {
+            "obs_date": "2025-04-01",
+            "available_from": "2025-05-05"
+          }
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "tightening",
+          "hard_risk": false
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.863+00:00",
+      "duration_s": 0.0082
+    },
+    {
+      "name": "run_backtest",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "start": "2024-01-01",
+        "end": "2025-05-05",
+        "window": 20,
+        "horizons": [
+          5,
+          20
+        ]
+      },
+      "state": "RUN_BACKTEST",
+      "source": "model",
+      "started_at": "2026-11-27T13:38:01.863+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2025-05-05"
+      },
+      "status": "ok",
+      "output": {
+        "strategy": "catch_up",
+        "members": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "ticker": null,
+        "start": "2024-01-01",
+        "end": "2025-05-05",
+        "window": 20,
+        "min_gap": 0.03,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "signal_definition": "20-session return at least 0.0300 below the group median",
+        "outcome_definition": "return from the close after the signal over h sessions minus the median return of the other members; closed = relative return >= gap size",
+        "cost_round_trip": 0.005,
+        "n_signals": 24,
+        "horizons": {
+          "5": {
+            "n_complete": 23,
+            "n_incomplete": 1,
+            "n_closed": 5,
+            "closed_rate": 0.217391,
+            "n_narrowed": 13,
+            "hit_rate": 0.565217,
+            "n_false_positive": 10,
+            "false_positive_rate": 0.434783,
+            "mean_rel": -0.001241,
+            "median_rel": 0.009638,
+            "mean_raw_after_cost": -0.00988
+          },
+          "20": {
+            "n_complete": 22,
+            "n_incomplete": 2,
+            "n_closed": 5,
+            "closed_rate": 0.227273,
+            "n_narrowed": 8,
+            "hit_rate": 0.363636,
+            "n_false_positive": 14,
+            "false_positive_rate": 0.636364,
+            "mean_rel": -0.019529,
+            "median_rel": -0.026674,
+            "mean_raw_after_cost": -0.031084
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2024-08-06",
+            "ticker": "PETKM",
+            "gap": -0.034443,
+            "group_median_ret": -0.0625,
+            "sector_strong": false,
+            "raw_5d": 0.012369,
+            "rel_5d": 0.025536,
+            "raw_20d": 0.10942,
+            "rel_20d": 0.050603
+          },
+          {
+            "date": "2024-09-20",
+            "ticker": "PETKM",
+            "gap": -0.107012,
+            "group_median_ret": 0.071211,
+            "sector_strong": true,
+            "raw_5d": -0.037383,
+            "rel_5d": -0.048975,
+            "raw_20d": -0.209006,
+            "rel_20d": -0.069696
+          },
+          {
+            "date": "2024-11-22",
+            "ticker": "PETKM",
+            "gap": -0.075167,
+            "group_median_ret": 0.055402,
+            "sector_strong": true,
+            "raw_5d": 0.013463,
+            "rel_5d": -0.062725,
+            "raw_20d": -0.012386,
+            "rel_20d": -0.104955
+          },
+          {
+            "date": "2025-01-03",
+            "ticker": "PETKM",
+            "gap": -0.032711,
+            "group_median_ret": -0.007059,
+            "sector_strong": false,
+            "raw_5d": -0.076802,
+            "rel_5d": -0.037152,
+            "raw_20d": -0.117032,
+            "rel_20d": -0.017403
+          },
+          {
+            "date": "2025-04-25",
+            "ticker": "PETKM",
+            "gap": -0.041434,
+            "group_median_ret": 0.025078,
+            "sector_strong": true,
+            "raw_5d": null,
+            "rel_5d": null,
+            "raw_20d": null,
+            "rel_20d": null
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2025-04-14",
+          "2025-04-25"
+        ],
+        "warnings": [
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution": "signal at close t, entry at close t+1, exit h sessions later",
+        "execution_lag": 1,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.890+00:00",
+      "duration_s": 0.0273
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:38:01.890+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.890+00:00",
+      "duration_s": 0.0001
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:38:01.890+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.890+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:38:01.890+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:38:01.890+00:00",
+      "duration_s": 0.0
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "rank_sector_relative_strength",
+      "source": "model",
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "arguments": {
+        "as_of": "2025-05-05",
+        "peers": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "window": 20
+      },
+      "shown_to_model": {
+        "mode": "peer_group",
+        "as_of": "2025-05-05",
+        "window": 20,
+        "window_start": "2025-04-03",
+        "members": [
+          {
+            "ticker": "HEKTS",
+            "ret_pct": -5.9,
+            "gap_vs_group_median_pct": -3.24,
+            "loo_median_ret_pct": 0.39,
+            "gap_vs_loo_median_pct": -6.29,
+            "rel_xu100_pct": -1.98,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "PETKM",
+            "ret_pct": -2.66,
+            "gap_vs_group_median_pct": 0.0,
+            "loo_median_ret_pct": -1.23,
+            "gap_vs_loo_median_pct": -1.43,
+            "rel_xu100_pct": 1.26,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "GUBRF",
+            "ret_pct": 3.44,
+            "gap_vs_group_median_pct": 6.1,
+            "loo_median_ret_pct": -4.28,
+            "gap_vs_loo_median_pct": 7.72,
+            "rel_xu100_pct": 7.37,
+            "rank_from_bottom": 3
+          }
+        ],
+        "group_median_ret_pct": -2.66,
+        "sector_strong": false,
+        "xu100_ret_pct": -3.92,
+        "most_lagging": "HEKTS",
+        "most_lagging_gap_pct": -3.24,
+        "warnings": [
+          "SMALL_PEER_GROUP"
+        ]
+      }
+    },
+    {
+      "id": "E5",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "ticker": "GUBRF",
+        "as_of": "2025-05-05",
+        "available": false
+      }
+    },
+    {
+      "id": "E6",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "ticker": "HEKTS",
+        "as_of": "2025-05-05",
+        "available": false
+      }
+    },
+    {
+      "id": "E7",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "ticker": "PETKM",
+        "as_of": "2025-05-05",
+        "available": false
+      }
+    },
+    {
+      "id": "E8",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "as_of": "2025-05-05"
+      },
+      "shown_to_model": {
+        "as_of": "2025-05-05",
+        "values": {
+          "usd_try": 38.3695,
+          "eur_try": 43.496,
+          "policy_rate": 46.0,
+          "fed_upper": 4.5,
+          "fed_lower": 4.25,
+          "cpi_index": 95.6,
+          "usd_try_chg_20d_pct": 1.36,
+          "eur_try_chg_20d_pct": 6.41,
+          "policy_rate_chg_3m": 1.0,
+          "cpi_yoy": 37.8515,
+          "cpi_mom": 2.995,
+          "real_policy_rate": 8.1485
+        },
+        "warnings": [],
+        "regime": {
+          "fx_stress": false,
+          "policy_direction": "tightening",
+          "hard_risk": false
+        }
+      }
+    },
+    {
+      "id": "E9",
+      "tool": "run_backtest",
+      "source": "model",
+      "state": "RUN_BACKTEST",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "start": "2024-01-01",
+        "end": "2025-05-05",
+        "window": 20,
+        "horizons": [
+          5,
+          20
+        ]
+      },
+      "shown_to_model": {
+        "strategy": "catch_up",
+        "members": [
+          "GUBRF",
+          "HEKTS",
+          "PETKM"
+        ],
+        "ticker": null,
+        "start": "2024-01-01",
+        "end": "2025-05-05",
+        "window": 20,
+        "min_gap_pct": 3.0,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "cost_round_trip_pct": 0.5,
+        "n_signals": 24,
+        "horizons": {
+          "5": {
+            "n_complete": 23,
+            "n_incomplete": 1,
+            "n_closed": 5,
+            "closed_rate_pct": 21.74,
+            "n_narrowed": 13,
+            "hit_rate_pct": 56.52,
+            "n_false_positive": 10,
+            "false_positive_rate_pct": 43.48,
+            "mean_rel_pct": -0.12,
+            "median_rel_pct": 0.96,
+            "mean_raw_after_cost_pct": -0.99
+          },
+          "20": {
+            "n_complete": 22,
+            "n_incomplete": 2,
+            "n_closed": 5,
+            "closed_rate_pct": 22.73,
+            "n_narrowed": 8,
+            "hit_rate_pct": 36.36,
+            "n_false_positive": 14,
+            "false_positive_rate_pct": 63.64,
+            "mean_rel_pct": -1.95,
+            "median_rel_pct": -2.67,
+            "mean_raw_after_cost_pct": -3.11
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2024-08-06",
+            "ticker": "PETKM",
+            "gap_pct": -3.44,
+            "group_median_ret_pct": -6.25,
+            "sector_strong": false,
+            "raw_5d_pct": 1.24,
+            "rel_5d_pct": 2.55,
+            "raw_20d_pct": 10.94,
+            "rel_20d_pct": 5.06
+          },
+          {
+            "date": "2024-09-20",
+            "ticker": "PETKM",
+            "gap_pct": -10.7,
+            "group_median_ret_pct": 7.12,
+            "sector_strong": true,
+            "raw_5d_pct": -3.74,
+            "rel_5d_pct": -4.9,
+            "raw_20d_pct": -20.9,
+            "rel_20d_pct": -6.97
+          },
+          {
+            "date": "2024-11-22",
+            "ticker": "PETKM",
+            "gap_pct": -7.52,
+            "group_median_ret_pct": 5.54,
+            "sector_strong": true,
+            "raw_5d_pct": 1.35,
+            "rel_5d_pct": -6.27,
+            "raw_20d_pct": -1.24,
+            "rel_20d_pct": -10.5
+          },
+          {
+            "date": "2025-01-03",
+            "ticker": "PETKM",
+            "gap_pct": -3.27,
+            "group_median_ret_pct": -0.71,
+            "sector_strong": false,
+            "raw_5d_pct": -7.68,
+            "rel_5d_pct": -3.72,
+            "raw_20d_pct": -11.7,
+            "rel_20d_pct": -1.74
+          },
+          {
+            "date": "2025-04-25",
+            "ticker": "PETKM",
+            "gap_pct": -4.14,
+            "group_median_ret_pct": 2.51,
+            "sector_strong": true,
+            "raw_5d": null,
+            "rel_5d": null,
+            "raw_20d": null,
+            "rel_20d": null
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2025-04-14",
+          "2025-04-25"
+        ],
+        "warnings": [
+          "FEW_SIGNALS_20D",
+          "FEW_SIGNALS_5D"
+        ],
+        "execution_lag": 1
+      }
+    },
+    {
+      "id": "E10",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "GUBRF",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E11",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "HEKTS",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E12",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "PETKM",
+        "as_of": "2026-09-10",
+        "analysis_id": "37b3bb1dcfaf"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "POTENTIAL_CATCH_UP_CANDIDATE izinli değil: grup/sektör medyan getirisi pozitif değil (güçlü sektör koşulu yok)",
+    "[E4] küçük örneklem uyarısı: SMALL_PEER_GROUP",
+    "[E9] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı",
+    "[E9] küçük örneklem uyarısı: FEW_SIGNALS_20D",
+    "[E9] küçük örneklem uyarısı: FEW_SIGNALS_5D"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E4] 2025-05-05 itibarıyla son 20 işlem gününde grubun medyan getirisi %-2,66; en çok geride kalan hisse HEKTS: getirisi %-5,9, medyana göre farkı -3,24 puan. Grup medyanı pozitif olmadığından 'güçlü sektörde geride kalma' koşulu sağlanmıyor. [E9] 2024-01-01 – 2025-05-05 döneminde grupta en az %3 geride kalma koşulunu sağlayan 24 sinyal bulundu. 5 gün: 23 tamamlanmış sinyalden 13 tanesinde fark daraldı (isabet %56,52), 5 tanesinde tamamen kapandı; yanlış pozitif 10 (%43,48), ortalama göreli getiri %-0,12. 20 gün: 22 tamamlanmış sinyalden 8 tanesinde fark daraldı (isabet %36,36), 5 tanesinde tamamen kapandı; yanlış pozitif 14 (%63,64), ortalama göreli getiri %-1,95. 2 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Sinyal sayısı az; sonuçlar istatistiksel olarak güçlü değil. HEKTS için veri setinde bilanço yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E8] Makro: politika faizi %46, USD/TRY 20 günlük değişimi %1,36; kur stresi yok. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. HEKTS bu kanıtlarla POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenemez: sektör güçlü değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 26,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3",
+          "E4",
+          "E8",
+          "E9"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:36:59.163+00:00",
+    "finished_at": "2026-11-27T13:39:33.153+00:00"
+  }
+}

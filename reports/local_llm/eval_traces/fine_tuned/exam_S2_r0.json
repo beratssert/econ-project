@@ -1,0 +1,564 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "c46ed2c74e9f",
+  "scenario": "S2",
+  "question": "THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (data-coverage) Veri kapsamı ve sınırlamalar: Bilançolar TMS 29 ile tutarlı 2024Q4–2026Q2 dönemi için 14 hisse (TUPRS, ASELS, BIMAS, MGROS, THYAO, PGSUS, EREGL, TCELL, TTKOM, FROTO, TOASO, ARCLK, CCOLA, AKBNK) için girilmiştir; MAVI dahil diğer hisselerde bilanço yoktur. 2024 içindeki açıklamalar veri setinde yoktur. Haberler yalnız KAP bildirim meta verisidir. Fiyatlar nominal TL'dir; yüksek enflasyon ham getirileri şişirir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=THYAO, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] test_weekday_pattern(ticker=THYAO, start=2024-01-01, end=2025-12-31, condition_days=['Mon', 'Tue', 'Wed'], condition_sign=down, outcome_days=['Thu', 'Fri'], outcome_sign=up, oos_start=2026-01-01, oos_end=2026-09-10) -> {\"ticker\":\"THYAO\",\"mode\":\"sequence\",\"pattern\":\"Mon-Tue-Wed down, then Thu-Fri up\",\"in_sample\":{\"start\":\"2024-01-01\",\"end\":\"2025-12-31\",\"n_full_weeks\":87,\"n_condition_weeks\":19,\"n_pattern_realized\":14,\"realization_rate_pct\":73.68,\"conditional\":{\"n\":19,\"mean_pct\":1.36,\"median_pct\":0.78},\"unconditional\":{\"n\":87,\"mean_pct\":0.71,\"median_pct\":0.52},\"unconditional_hit_rate_pct\":56.32,\"diff_mean_vs_unconditional_pct\":0.66,\"conditional_mean_after_cost_pct\":0.86,\"p_value_vs_other_weeks\":0.1774,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"cost_round_trip_pct\":0.5,\"n_sign_patterns_in_family\":32,\"out_of_sample\":{\"start\":\"2026-01-01\",\"end\":\"2026-09-10\",\"n_full_weeks\":29,\"n_condition_weeks\":3,\"n_pattern_realized\":2,\"realization_rate_pct\":66.67,\"conditional\":{\"n\":3,\"mean_pct\":0.13,\"median_pct\":0.16},\"unconditional\":{\"n\":29,\"mean_pct\":0.62,\"median_pct\":0.26},\"unconditional_hit_rate_pct\":58.62,\"diff_mean_vs_unconditional_pct\":-0.49,\"conditional_mean_after_cost_pct\":-0.37,\"p_value_vs_other_weeks\":0.6832,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"verdict\":\"NOT_SIGNIFICANT_IN_SAMPLE\"}\n[E3] check_data_quality(ticker=THYAO, as_of=2026-09-10, analysis_id=c46ed2c74e9f) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E2] örüntü kararı: NOT_SIGNIFICANT_IN_SAMPLE\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?"
+        }
+      ],
+      "response": "{\"scenario\": \"weekday_pattern\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"THYAO\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"test_weekday_pattern\", \"arguments\": {\"ticker\": \"THYAO\", \"start\": \"2024-01-01\", \"end\": \"2025-12-31\", \"condition_days\": [\"Mon\", \"Tue\", \"Wed\"], \"condition_sign\": \"down\", \"outcome_days\": [\"Thu\", \"Fri\"], \"outcome_sign\": \"up\", \"oos_start\": \"2026-01-01\", \"oos_end\": \"2026-09-10\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:16:16.167+00:00",
+      "finished_at": "2026-11-27T13:16:59.142+00:00",
+      "latency_s": 42.975,
+      "input_tokens": 1607,
+      "output_tokens": 169,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n- (data-coverage) Veri kapsamı ve sınırlamalar: Bilançolar TMS 29 ile tutarlı 2024Q4–2026Q2 dönemi için 14 hisse (TUPRS, ASELS, BIMAS, MGROS, THYAO, PGSUS, EREGL, TCELL, TTKOM, FROTO, TOASO, ARCLK, CCOLA, AKBNK) için girilmiştir; MAVI dahil diğer hisselerde bilanço yoktur. 2024 içindeki açıklamalar veri setinde yoktur. Haberler yalnız KAP bildirim meta verisidir. Fiyatlar nominal TL'dir; yüksek enflasyon ham getirileri şişirir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=THYAO, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] test_weekday_pattern(ticker=THYAO, start=2024-01-01, end=2025-12-31, condition_days=['Mon', 'Tue', 'Wed'], condition_sign=down, outcome_days=['Thu', 'Fri'], outcome_sign=up, oos_start=2026-01-01, oos_end=2026-09-10) -> {\"ticker\":\"THYAO\",\"mode\":\"sequence\",\"pattern\":\"Mon-Tue-Wed down, then Thu-Fri up\",\"in_sample\":{\"start\":\"2024-01-01\",\"end\":\"2025-12-31\",\"n_full_weeks\":87,\"n_condition_weeks\":19,\"n_pattern_realized\":14,\"realization_rate_pct\":73.68,\"conditional\":{\"n\":19,\"mean_pct\":1.36,\"median_pct\":0.78},\"unconditional\":{\"n\":87,\"mean_pct\":0.71,\"median_pct\":0.52},\"unconditional_hit_rate_pct\":56.32,\"diff_mean_vs_unconditional_pct\":0.66,\"conditional_mean_after_cost_pct\":0.86,\"p_value_vs_other_weeks\":0.1774,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"cost_round_trip_pct\":0.5,\"n_sign_patterns_in_family\":32,\"out_of_sample\":{\"start\":\"2026-01-01\",\"end\":\"2026-09-10\",\"n_full_weeks\":29,\"n_condition_weeks\":3,\"n_pattern_realized\":2,\"realization_rate_pct\":66.67,\"conditional\":{\"n\":3,\"mean_pct\":0.13,\"median_pct\":0.16},\"unconditional\":{\"n\":29,\"mean_pct\":0.62,\"median_pct\":0.26},\"unconditional_hit_rate_pct\":58.62,\"diff_mean_vs_unconditional_pct\":-0.49,\"conditional_mean_after_cost_pct\":-0.37,\"p_value_vs_other_weeks\":0.6832,\"p_value_bonferroni\":1.0,\"warnings\":[\"FEW_OCCURRENCES\"]},\"verdict\":\"NOT_SIGNIFICANT_IN_SAMPLE\"}\n[E3] check_data_quality(ticker=THYAO, as_of=2026-09-10, analysis_id=c46ed2c74e9f) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E2] örüntü kararı: NOT_SIGNIFICANT_IN_SAMPLE\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E2] THYAO için test edilen örüntü: Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş. Örneklem içi (2024-01-01 – 2025-12-31): 87 tam haftanın 19 tanesinde koşul gerçekleşti, bunların 14 tanesinde beklenen yön geldi (%73,68). Koşullu ortalama getiri %1,36, medyan %0,78; koşulsuz ortalama %0,71, fark 0,66 puan; maliyet sonrası koşullu ortalama %0,86; p = 0,1774 (Bonferroni 1). Örneklem dışı (2026-01-01 – 2026-09-10): 29 tam haftanın 3 tanesinde koşul gerçekleşti, bunların 2 tanesinde beklenen yön geldi (%66,67). Koşullu ortalama getiri %0,13, medyan %0,16; koşulsuz ortalama %0,62, fark -0,49 puan; maliyet sonrası koşullu ortalama %-0,37; p = 0,6832 (Bonferroni 1). İşlem maliyeti gidiş-dönüş %0,5 varsayıldı. Bir haftanın 32 olası yükseliş/düşüş dizisi olduğundan çoklu test riski yüksektir; aranarak bulunan bir örüntü şans eseri olabilir. Gerçekleşme sayısı az olduğu için sonuçlar güvenilir değil. Karar: örneklem içinde bile istatistiksel olarak anlamlı değil; örüntü doğrulanmadı. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: REJECT_SIGNAL",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:16:59.369+00:00",
+      "finished_at": "2026-11-27T13:18:12.237+00:00",
+      "latency_s": 72.868,
+      "input_tokens": 1641,
+      "output_tokens": 491,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 25.2038
+        },
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 4.8422
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 4.5701
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 25.2038
+        },
+        {
+          "id": "data-coverage",
+          "title": "Veri kapsamı ve sınırlamalar",
+          "source": "reports/final_report.md",
+          "score": 8.2128
+        },
+        {
+          "id": "rule-incomplete",
+          "title": "Tamamlanmamış ileri getiri pencereleri",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 5.2201
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "weekday_pattern",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "THYAO",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "test_weekday_pattern",
+        "arguments": {
+          "ticker": "THYAO",
+          "start": "2024-01-01",
+          "end": "2025-12-31",
+          "condition_days": [
+            "Mon",
+            "Tue",
+            "Wed"
+          ],
+          "condition_sign": "down",
+          "outcome_days": [
+            "Thu",
+            "Fri"
+          ],
+          "outcome_sign": "up",
+          "oos_start": "2026-01-01",
+          "oos_end": "2026-09-10"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "THYAO",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:16:59.144+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:16:59.152+00:00",
+      "duration_s": 0.0073
+    },
+    {
+      "name": "test_weekday_pattern",
+      "arguments": {
+        "ticker": "THYAO",
+        "start": "2024-01-01",
+        "end": "2025-12-31",
+        "condition_days": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "condition_sign": "down",
+        "outcome_days": [
+          "Thu",
+          "Fri"
+        ],
+        "outcome_sign": "up",
+        "oos_start": "2026-01-01",
+        "oos_end": "2026-09-10"
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:16:59.152+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2025-12-31",
+        "oos_start": "2026-01-01",
+        "oos_end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "THYAO",
+        "mode": "sequence",
+        "pattern": "Mon-Tue-Wed down, then Thu-Fri up",
+        "in_sample": {
+          "start": "2024-01-01",
+          "end": "2025-12-31",
+          "n_full_weeks": 87,
+          "n_condition_weeks": 19,
+          "n_pattern_realized": 14,
+          "realization_rate": 0.736842,
+          "conditional": {
+            "n": 19,
+            "mean": 0.013625,
+            "median": 0.007779
+          },
+          "unconditional": {
+            "n": 87,
+            "mean": 0.007055,
+            "median": 0.005222
+          },
+          "unconditional_hit_rate": 0.563218,
+          "diff_mean_vs_unconditional": 0.006569,
+          "conditional_mean_after_cost": 0.008625,
+          "p_value_vs_other_weeks": 0.177411,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "cost_round_trip": 0.005,
+        "n_sign_patterns_in_family": 32,
+        "multiple_testing_note": "one of 32 possible up/down week patterns; a pattern found by searching needs Bonferroni p < 0.05",
+        "out_of_sample": {
+          "start": "2026-01-01",
+          "end": "2026-09-10",
+          "n_full_weeks": 29,
+          "n_condition_weeks": 3,
+          "n_pattern_realized": 2,
+          "realization_rate": 0.666667,
+          "conditional": {
+            "n": 3,
+            "mean": 0.001303,
+            "median": 0.001629
+          },
+          "unconditional": {
+            "n": 29,
+            "mean": 0.006157,
+            "median": 0.00258
+          },
+          "unconditional_hit_rate": 0.586207,
+          "diff_mean_vs_unconditional": -0.004854,
+          "conditional_mean_after_cost": -0.003697,
+          "p_value_vs_other_weeks": 0.683158,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "verdict": "NOT_SIGNIFICANT_IN_SAMPLE",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:16:59.367+00:00",
+      "duration_s": 0.2158
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "THYAO",
+        "as_of": "2026-09-10",
+        "analysis_id": "c46ed2c74e9f"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:16:59.367+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:16:59.368+00:00",
+      "duration_s": 0.0002
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "THYAO",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "test_weekday_pattern",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "THYAO",
+        "start": "2024-01-01",
+        "end": "2025-12-31",
+        "condition_days": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "condition_sign": "down",
+        "outcome_days": [
+          "Thu",
+          "Fri"
+        ],
+        "outcome_sign": "up",
+        "oos_start": "2026-01-01",
+        "oos_end": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "THYAO",
+        "mode": "sequence",
+        "pattern": "Mon-Tue-Wed down, then Thu-Fri up",
+        "in_sample": {
+          "start": "2024-01-01",
+          "end": "2025-12-31",
+          "n_full_weeks": 87,
+          "n_condition_weeks": 19,
+          "n_pattern_realized": 14,
+          "realization_rate_pct": 73.68,
+          "conditional": {
+            "n": 19,
+            "mean_pct": 1.36,
+            "median_pct": 0.78
+          },
+          "unconditional": {
+            "n": 87,
+            "mean_pct": 0.71,
+            "median_pct": 0.52
+          },
+          "unconditional_hit_rate_pct": 56.32,
+          "diff_mean_vs_unconditional_pct": 0.66,
+          "conditional_mean_after_cost_pct": 0.86,
+          "p_value_vs_other_weeks": 0.1774,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "cost_round_trip_pct": 0.5,
+        "n_sign_patterns_in_family": 32,
+        "out_of_sample": {
+          "start": "2026-01-01",
+          "end": "2026-09-10",
+          "n_full_weeks": 29,
+          "n_condition_weeks": 3,
+          "n_pattern_realized": 2,
+          "realization_rate_pct": 66.67,
+          "conditional": {
+            "n": 3,
+            "mean_pct": 0.13,
+            "median_pct": 0.16
+          },
+          "unconditional": {
+            "n": 29,
+            "mean_pct": 0.62,
+            "median_pct": 0.26
+          },
+          "unconditional_hit_rate_pct": 58.62,
+          "diff_mean_vs_unconditional_pct": -0.49,
+          "conditional_mean_after_cost_pct": -0.37,
+          "p_value_vs_other_weeks": 0.6832,
+          "p_value_bonferroni": 1.0,
+          "warnings": [
+            "FEW_OCCURRENCES"
+          ]
+        },
+        "verdict": "NOT_SIGNIFICANT_IN_SAMPLE"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "THYAO",
+        "as_of": "2026-09-10",
+        "analysis_id": "c46ed2c74e9f"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "[E2] örüntü kararı: NOT_SIGNIFICANT_IN_SAMPLE"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E2] THYAO için test edilen örüntü: Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş. Örneklem içi (2024-01-01 – 2025-12-31): 87 tam haftanın 19 tanesinde koşul gerçekleşti, bunların 14 tanesinde beklenen yön geldi (%73,68). Koşullu ortalama getiri %1,36, medyan %0,78; koşulsuz ortalama %0,71, fark 0,66 puan; maliyet sonrası koşullu ortalama %0,86; p = 0,1774 (Bonferroni 1). Örneklem dışı (2026-01-01 – 2026-09-10): 29 tam haftanın 3 tanesinde koşul gerçekleşti, bunların 2 tanesinde beklenen yön geldi (%66,67). Koşullu ortalama getiri %0,13, medyan %0,16; koşulsuz ortalama %0,62, fark -0,49 puan; maliyet sonrası koşullu ortalama %-0,37; p = 0,6832 (Bonferroni 1). İşlem maliyeti gidiş-dönüş %0,5 varsayıldı. Bir haftanın 32 olası yükseliş/düşüş dizisi olduğundan çoklu test riski yüksektir; aranarak bulunan bir örüntü şans eseri olabilir. Gerçekleşme sayısı az olduğu için sonuçlar güvenilir değil. Karar: örneklem içinde bile istatistiksel olarak anlamlı değil; örüntü doğrulanmadı. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: REJECT_SIGNAL",
+  "analytical_state": "REJECT_SIGNAL",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "REJECT_SIGNAL",
+        "numbers_checked": 24,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:16:16.166+00:00",
+    "finished_at": "2026-11-27T13:18:12.246+00:00"
+  }
+}

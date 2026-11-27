@@ -1,0 +1,949 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "ea3f340e4e7b",
+  "scenario": "technical_reversal",
+  "question": "OYAKC için 01.01.2024 ile 02.09.2026 arasında RSI dibi (RSI yerel dip) olaylarını say; 1, 3, 5 ve 10 günlük başarı/başarısızlık ve ortalama dönüş gücünü ver. Tek koşul ile birleşik koşul (Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken; Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken) farkı nedir?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "OYAKC için 01.01.2024 ile 02.09.2026 arasında RSI dibi (RSI yerel dip) olaylarını say; 1, 3, 5 ve 10 günlük başarı/başarısızlık ve ortalama dönüş gücünü ver. Tek koşul ile birleşik koşul (Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken; Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken) farkı nedir?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: OYAKC için 01.01.2024 ile 02.09.2026 arasında RSI dibi (RSI yerel dip) olaylarını say; 1, 3, 5 ve 10 günlük başarı/başarısızlık ve ortalama dönüş gücünü ver. Tek koşul ile birleşik koşul (Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken; Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken) farkı nedir?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=OYAKC, as_of=2026-09-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=OYAKC, as_of=2026-09-02) -> {\"close\":21.9,\"rsi\":51.4376,\"macd\":0.3875,\"macd_signal\":0.4252,\"macd_hist\":-0.0377,\"bb_mid\":21.886,\"bb_upper\":23.4166,\"bb_lower\":20.3554,\"bb_pct_b\":0.5046,\"bb_bandwidth\":0.1399,\"atr\":0.6607,\"atr_pct\":0.0302,\"vol_regime\":\"normal\",\"kama\":22.4185,\"kama_slope_atr\":0.3016,\"kama_state\":\"flattening\",\"kama_distance\":-0.0231,\"st_line\":21.2856,\"st_state\":\"bullish\",\"st_flip\":0.0,\"st_bars_in_state\":31.0,\"tenkan\":22.25,\"kijun\":21.69,\"cloud_top\":21.68,\"cloud_bottom\":20.7325,\"cloud_position\":\"above\",\"tk_relation\":\"bullish\",\"volume_z\":-1.6387,\"volume_regime\":\"low\",\"support\":21.3373,\"resistance\":22.6176,\"support_distance\":0.0264,\"resistance_distance\":0.0328,\"sma_50\":21.0912,\"sma_200\":23.1997,\"ticker\":\"OYAKC\",\"as_of\":\"2026-09-02\"}\n[E3] detect_reversal_events(ticker=OYAKC, event_type=rsi_local_trough, as_of=2026-09-02, start=2024-01-01, end=2026-09-02, horizons=[1, 3, 5, 10], condition_sets=[['supertrend_bullish', 'above_cloud'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"OYAKC\",\"mode\":\"period\",\"as_of\":\"2026-09-02\",\"direction\":\"bullish\",\"event_type\":\"rsi_local_trough\",\"start\":\"2024-01-01\",\"end\":\"2026-09-02\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":14,\"horizons\":{\"1\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":6,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.47,\"median_strength_pct\":0.29,\"mean_return_pct\":0.47,\"n_high_above_entry\":14},\"3\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":8,\"success_rate_pct\":42.86,\"mean_strength_pct\":0.54,\"median_strength_pct\":-0.29,\"mean_return_pct\":0.54,\"n_high_above_entry\":14},\"5\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":5,\"success_rate_pct\":64.29,\"mean_strength_pct\":1.65,\"median_strength_pct\":1.45,\"mean_return_pct\":1.65,\"n_high_above_entry\":14},\"10\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":4,\"success_rate_pct\":71.43,\"mean_strength_pct\":2.28,\"median_strength_pct\":2.08,\"mean_return_pct\":2.28,\"n_high_above_entry\":14}}},\"condition_sets\":[{\"n_events\":0,\"horizons\":{\"1\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"3\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"5\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"10\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0}},\"conditions\":[\"supertrend_bullish\",\"above_cloud\"]},{\"n_events\":14,\"horizons\":{\"1\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":6,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.47,\"median_strength_pct\":0.29,\"mean_return_pct\":0.47,\"n_high_above_entry\":14},\"3\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":8,\"success_rate_pct\":42.86,\"mean_strength_pct\":0.54,\"median_strength_pct\":-0.29,\"mean_return_pct\":0.54,\"n_high_above_entry\":14},\"5\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":5,\"success_rate_pct\":64.29,\"mean_strength_pct\":1.65,\"median_strength_pct\":1.45,\"mean_return_pct\":1.65,\"n_high_above_entry\":14},\"10\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":4,\"success_rate_pct\":71.43,\"mean_strength_pct\":2.28,\"median_strength_pct\":2.08,\"mean_return_pct\":2.28,\"n_high_above_entry\":14}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:supertrend_bullish+above_cloud\"]}\n[E4] check_data_quality(ticker=OYAKC, as_of=2026-09-10, analysis_id=ea3f340e4e7b) -> {\"status\":\"PASS_WITH_WARNINGS\",\"hard_blocks\":[],\"warnings\":[{\"code\":\"FEW_HISTORICAL_EVENTS\",\"severity\":\"soft\",\"detail\":\"14 comparable events\"}],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bullish+above_cloud; [E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS; [E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "OYAKC için 01.01.2024 ile 02.09.2026 arasında RSI dibi (RSI yerel dip) olaylarını say; 1, 3, 5 ve 10 günlük başarı/başarısızlık ve ortalama dönüş gücünü ver. Tek koşul ile birleşik koşul (Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken; Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken) farkı nedir?"
+        }
+      ],
+      "response": "{\"scenario\": \"technical_reversal\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"OYAKC\", \"as_of\": \"2026-09-02\"}}, {\"name\": \"calculate_indicators\", \"arguments\": {\"ticker\": \"OYAKC\", \"as_of\": \"2026-09-02\"}}, {\"name\": \"detect_reversal_events\", \"arguments\": {\"ticker\": \"OYAKC\", \"event_type\": \"rsi_local_trough\", \"as_of\": \"2026-09-02\", \"start\": \"2024-01-01\", \"end\": \"2026-09-02\", \"horizons\": [1, 3, 5, 10], \"condition_sets\": [[\"supertrend_bullish\", \"above_cloud\"], [\"supertrend_bearish\", \"below_cloud\"]]}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:58:08.529+00:00",
+      "finished_at": "2026-11-27T13:58:52.289+00:00",
+      "latency_s": 43.761,
+      "input_tokens": 1638,
+      "output_tokens": 213,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: OYAKC için 01.01.2024 ile 02.09.2026 arasında RSI dibi (RSI yerel dip) olaylarını say; 1, 3, 5 ve 10 günlük başarı/başarısızlık ve ortalama dönüş gücünü ver. Tek koşul ile birleşik koşul (Supertrend yükseliş yönündeyken ve fiyat bulutun üstündeyken; Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken) farkı nedir?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=OYAKC, as_of=2026-09-02) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=OYAKC, as_of=2026-09-02) -> {\"close\":21.9,\"rsi\":51.4376,\"macd\":0.3875,\"macd_signal\":0.4252,\"macd_hist\":-0.0377,\"bb_mid\":21.886,\"bb_upper\":23.4166,\"bb_lower\":20.3554,\"bb_pct_b\":0.5046,\"bb_bandwidth\":0.1399,\"atr\":0.6607,\"atr_pct\":0.0302,\"vol_regime\":\"normal\",\"kama\":22.4185,\"kama_slope_atr\":0.3016,\"kama_state\":\"flattening\",\"kama_distance\":-0.0231,\"st_line\":21.2856,\"st_state\":\"bullish\",\"st_flip\":0.0,\"st_bars_in_state\":31.0,\"tenkan\":22.25,\"kijun\":21.69,\"cloud_top\":21.68,\"cloud_bottom\":20.7325,\"cloud_position\":\"above\",\"tk_relation\":\"bullish\",\"volume_z\":-1.6387,\"volume_regime\":\"low\",\"support\":21.3373,\"resistance\":22.6176,\"support_distance\":0.0264,\"resistance_distance\":0.0328,\"sma_50\":21.0912,\"sma_200\":23.1997,\"ticker\":\"OYAKC\",\"as_of\":\"2026-09-02\"}\n[E3] detect_reversal_events(ticker=OYAKC, event_type=rsi_local_trough, as_of=2026-09-02, start=2024-01-01, end=2026-09-02, horizons=[1, 3, 5, 10], condition_sets=[['supertrend_bullish', 'above_cloud'], ['supertrend_bearish', 'below_cloud']]) -> {\"ticker\":\"OYAKC\",\"mode\":\"period\",\"as_of\":\"2026-09-02\",\"direction\":\"bullish\",\"event_type\":\"rsi_local_trough\",\"start\":\"2024-01-01\",\"end\":\"2026-09-02\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":14,\"horizons\":{\"1\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":6,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.47,\"median_strength_pct\":0.29,\"mean_return_pct\":0.47,\"n_high_above_entry\":14},\"3\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":8,\"success_rate_pct\":42.86,\"mean_strength_pct\":0.54,\"median_strength_pct\":-0.29,\"mean_return_pct\":0.54,\"n_high_above_entry\":14},\"5\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":5,\"success_rate_pct\":64.29,\"mean_strength_pct\":1.65,\"median_strength_pct\":1.45,\"mean_return_pct\":1.65,\"n_high_above_entry\":14},\"10\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":4,\"success_rate_pct\":71.43,\"mean_strength_pct\":2.28,\"median_strength_pct\":2.08,\"mean_return_pct\":2.28,\"n_high_above_entry\":14}}},\"condition_sets\":[{\"n_events\":0,\"horizons\":{\"1\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"3\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"5\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0},\"10\":{\"n_complete\":0,\"n_incomplete\":0,\"n_success\":0,\"n_failure\":0,\"success_rate\":null,\"mean_strength\":null,\"median_strength\":null,\"mean_return\":null,\"n_high_above_entry\":0}},\"conditions\":[\"supertrend_bullish\",\"above_cloud\"]},{\"n_events\":14,\"horizons\":{\"1\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":6,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.47,\"median_strength_pct\":0.29,\"mean_return_pct\":0.47,\"n_high_above_entry\":14},\"3\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":8,\"success_rate_pct\":42.86,\"mean_strength_pct\":0.54,\"median_strength_pct\":-0.29,\"mean_return_pct\":0.54,\"n_high_above_entry\":14},\"5\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":5,\"success_rate_pct\":64.29,\"mean_strength_pct\":1.65,\"median_strength_pct\":1.45,\"mean_return_pct\":1.65,\"n_high_above_entry\":14},\"10\":{\"n_complete\":14,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":4,\"success_rate_pct\":71.43,\"mean_strength_pct\":2.28,\"median_strength_pct\":2.08,\"mean_return_pct\":2.28,\"n_high_above_entry\":14}},\"conditions\":[\"supertrend_bearish\",\"below_cloud\"]}],\"incomplete_event_dates\":[],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:supertrend_bullish+above_cloud\"]}\n[E4] check_data_quality(ticker=OYAKC, as_of=2026-09-10, analysis_id=ea3f340e4e7b) -> {\"status\":\"PASS_WITH_WARNINGS\",\"hard_blocks\":[],\"warnings\":[{\"code\":\"FEW_HISTORICAL_EVENTS\",\"severity\":\"soft\",\"detail\":\"14 comparable events\"}],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bullish+above_cloud; [E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS; [E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, TECHNICAL_REVERSAL_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E3] OYAKC için 2024-01-01 – 2026-09-02 döneminde RSI dibi (RSI yerel dip) (rsi_local_trough) 14 kez gerçekleşti. Penceresi tamamlanan 14 olayın 9 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 8 başarı / 6 başarısızlık (%57,14), ortalama dönüş gücü %0,47; 3 gün: 6 başarı / 8 başarısızlık (%42,86), ortalama dönüş gücü %0,54; 5 gün: 9 başarı / 5 başarısızlık (%64,29), ortalama dönüş gücü %1,65; 10 gün: 10 başarı / 4 başarısızlık (%71,43), ortalama dönüş gücü %2,28. Birleşik koşul (supertrend_bullish + above_cloud) ile hiç olay yok. Birleşik koşul (supertrend_bearish + below_cloud): 14 olay; 5 gün: 9 başarı / 5 başarısızlık (%64,29), ortalama dönüş gücü %1,65. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 51,4376, Supertrend bullish, bulut konumu above. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:58:52.454+00:00",
+      "finished_at": "2026-11-27T14:00:13.645+00:00",
+      "latency_s": 81.191,
+      "input_tokens": 2712,
+      "output_tokens": 414,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 27.3892
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 24.0342
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 22.7214
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 27.3892
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 24.0342
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 22.7214
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "technical_reversal",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "OYAKC",
+          "as_of": "2026-09-02"
+        }
+      },
+      {
+        "name": "calculate_indicators",
+        "arguments": {
+          "ticker": "OYAKC",
+          "as_of": "2026-09-02"
+        }
+      },
+      {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "OYAKC",
+          "event_type": "rsi_local_trough",
+          "as_of": "2026-09-02",
+          "start": "2024-01-01",
+          "end": "2026-09-02",
+          "horizons": [
+            1,
+            3,
+            5,
+            10
+          ],
+          "condition_sets": [
+            [
+              "supertrend_bullish",
+              "above_cloud"
+            ],
+            [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:58:52.290+00:00",
+      "date_range": {
+        "as_of": "2026-09-02"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:58:52.291+00:00",
+      "duration_s": 0.0013
+    },
+    {
+      "name": "calculate_indicators",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02"
+      },
+      "state": "CALCULATE_TECHNICALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:58:52.291+00:00",
+      "date_range": {
+        "as_of": "2026-09-02"
+      },
+      "status": "ok",
+      "output": {
+        "close": 21.9,
+        "rsi": 51.43762,
+        "macd": 0.387534,
+        "macd_signal": 0.425204,
+        "macd_hist": -0.03767,
+        "bb_mid": 21.886,
+        "bb_upper": 23.4166,
+        "bb_lower": 20.3554,
+        "bb_pct_b": 0.504573,
+        "bb_bandwidth": 0.13987,
+        "atr": 0.660702,
+        "atr_pct": 0.030169,
+        "vol_regime": "normal",
+        "kama": 22.418547,
+        "kama_slope_atr": 0.301561,
+        "kama_state": "flattening",
+        "kama_distance": -0.02313,
+        "st_line": 21.285584,
+        "st_state": "bullish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 31.0,
+        "tenkan": 22.25,
+        "kijun": 21.690001,
+        "cloud_top": 21.679999,
+        "cloud_bottom": 20.7325,
+        "cloud_position": "above",
+        "tk_relation": "bullish",
+        "volume_z": -1.638731,
+        "volume_regime": "low",
+        "support": 21.337315,
+        "resistance": 22.617578,
+        "support_distance": 0.026371,
+        "resistance_distance": 0.032766,
+        "sma_50": 21.0912,
+        "sma_200": 23.1997,
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:58:52.377+00:00",
+      "duration_s": 0.0859
+    },
+    {
+      "name": "detect_reversal_events",
+      "arguments": {
+        "ticker": "OYAKC",
+        "event_type": "rsi_local_trough",
+        "as_of": "2026-09-02",
+        "start": "2024-01-01",
+        "end": "2026-09-02",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "supertrend_bullish",
+            "above_cloud"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:58:52.377+00:00",
+      "date_range": {
+        "as_of": "2026-09-02",
+        "start": "2024-01-01",
+        "end": "2026-09-02"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "OYAKC",
+        "mode": "period",
+        "as_of": "2026-09-02",
+        "direction": "bullish",
+        "event_type": "rsi_local_trough",
+        "start": "2024-01-01",
+        "end": "2026-09-02",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 14,
+          "horizons": {
+            "1": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 8,
+              "n_failure": 6,
+              "success_rate": 0.571429,
+              "mean_strength": 0.00471,
+              "median_strength": 0.002873,
+              "mean_return": 0.00471,
+              "n_high_above_entry": 14
+            },
+            "3": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 6,
+              "n_failure": 8,
+              "success_rate": 0.428571,
+              "mean_strength": 0.00537,
+              "median_strength": -0.002883,
+              "mean_return": 0.00537,
+              "n_high_above_entry": 14
+            },
+            "5": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 9,
+              "n_failure": 5,
+              "success_rate": 0.642857,
+              "mean_strength": 0.016539,
+              "median_strength": 0.014537,
+              "mean_return": 0.016539,
+              "n_high_above_entry": 14
+            },
+            "10": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 10,
+              "n_failure": 4,
+              "success_rate": 0.714286,
+              "mean_strength": 0.022781,
+              "median_strength": 0.020759,
+              "mean_return": 0.022781,
+              "n_high_above_entry": 14
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 0,
+            "horizons": {
+              "1": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "3": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "5": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "10": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              }
+            },
+            "conditions": [
+              "supertrend_bullish",
+              "above_cloud"
+            ],
+            "definitions": {
+              "supertrend_bullish": "Supertrend direction bullish",
+              "above_cloud": "close above the Ichimoku cloud"
+            }
+          },
+          {
+            "n_events": 14,
+            "horizons": {
+              "1": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 8,
+                "n_failure": 6,
+                "success_rate": 0.571429,
+                "mean_strength": 0.00471,
+                "median_strength": 0.002873,
+                "mean_return": 0.00471,
+                "n_high_above_entry": 14
+              },
+              "3": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 8,
+                "success_rate": 0.428571,
+                "mean_strength": 0.00537,
+                "median_strength": -0.002883,
+                "mean_return": 0.00537,
+                "n_high_above_entry": 14
+              },
+              "5": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 9,
+                "n_failure": 5,
+                "success_rate": 0.642857,
+                "mean_strength": 0.016539,
+                "median_strength": 0.014537,
+                "mean_return": 0.016539,
+                "n_high_above_entry": 14
+              },
+              "10": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 10,
+                "n_failure": 4,
+                "success_rate": 0.714286,
+                "mean_strength": 0.022781,
+                "median_strength": 0.020759,
+                "mean_return": 0.022781,
+                "n_high_above_entry": 14
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ],
+            "definitions": {
+              "supertrend_bearish": "Supertrend direction bearish",
+              "below_cloud": "close below the Ichimoku cloud"
+            }
+          }
+        ],
+        "incomplete_event_dates": [],
+        "success_definition": "direction-adjusted close-to-close return after h sessions is positive",
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:supertrend_bullish+above_cloud"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:58:52.453+00:00",
+      "duration_s": 0.0753
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-10",
+        "analysis_id": "ea3f340e4e7b"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:58:52.453+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS_WITH_WARNINGS",
+        "hard_blocks": [],
+        "warnings": [
+          {
+            "code": "FEW_HISTORICAL_EVENTS",
+            "severity": "soft",
+            "detail": "14 comparable events"
+          }
+        ],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:58:52.453+00:00",
+      "duration_s": 0.0009
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "calculate_indicators",
+      "source": "model",
+      "state": "CALCULATE_TECHNICALS",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02"
+      },
+      "shown_to_model": {
+        "close": 21.9,
+        "rsi": 51.4376,
+        "macd": 0.3875,
+        "macd_signal": 0.4252,
+        "macd_hist": -0.0377,
+        "bb_mid": 21.886,
+        "bb_upper": 23.4166,
+        "bb_lower": 20.3554,
+        "bb_pct_b": 0.5046,
+        "bb_bandwidth": 0.1399,
+        "atr": 0.6607,
+        "atr_pct": 0.0302,
+        "vol_regime": "normal",
+        "kama": 22.4185,
+        "kama_slope_atr": 0.3016,
+        "kama_state": "flattening",
+        "kama_distance": -0.0231,
+        "st_line": 21.2856,
+        "st_state": "bullish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 31.0,
+        "tenkan": 22.25,
+        "kijun": 21.69,
+        "cloud_top": 21.68,
+        "cloud_bottom": 20.7325,
+        "cloud_position": "above",
+        "tk_relation": "bullish",
+        "volume_z": -1.6387,
+        "volume_regime": "low",
+        "support": 21.3373,
+        "resistance": 22.6176,
+        "support_distance": 0.0264,
+        "resistance_distance": 0.0328,
+        "sma_50": 21.0912,
+        "sma_200": 23.1997,
+        "ticker": "OYAKC",
+        "as_of": "2026-09-02"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "detect_reversal_events",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "OYAKC",
+        "event_type": "rsi_local_trough",
+        "as_of": "2026-09-02",
+        "start": "2024-01-01",
+        "end": "2026-09-02",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "supertrend_bullish",
+            "above_cloud"
+          ],
+          [
+            "supertrend_bearish",
+            "below_cloud"
+          ]
+        ]
+      },
+      "shown_to_model": {
+        "ticker": "OYAKC",
+        "mode": "period",
+        "as_of": "2026-09-02",
+        "direction": "bullish",
+        "event_type": "rsi_local_trough",
+        "start": "2024-01-01",
+        "end": "2026-09-02",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 14,
+          "horizons": {
+            "1": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 8,
+              "n_failure": 6,
+              "success_rate_pct": 57.14,
+              "mean_strength_pct": 0.47,
+              "median_strength_pct": 0.29,
+              "mean_return_pct": 0.47,
+              "n_high_above_entry": 14
+            },
+            "3": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 6,
+              "n_failure": 8,
+              "success_rate_pct": 42.86,
+              "mean_strength_pct": 0.54,
+              "median_strength_pct": -0.29,
+              "mean_return_pct": 0.54,
+              "n_high_above_entry": 14
+            },
+            "5": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 9,
+              "n_failure": 5,
+              "success_rate_pct": 64.29,
+              "mean_strength_pct": 1.65,
+              "median_strength_pct": 1.45,
+              "mean_return_pct": 1.65,
+              "n_high_above_entry": 14
+            },
+            "10": {
+              "n_complete": 14,
+              "n_incomplete": 0,
+              "n_success": 10,
+              "n_failure": 4,
+              "success_rate_pct": 71.43,
+              "mean_strength_pct": 2.28,
+              "median_strength_pct": 2.08,
+              "mean_return_pct": 2.28,
+              "n_high_above_entry": 14
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 0,
+            "horizons": {
+              "1": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "3": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "5": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              },
+              "10": {
+                "n_complete": 0,
+                "n_incomplete": 0,
+                "n_success": 0,
+                "n_failure": 0,
+                "success_rate": null,
+                "mean_strength": null,
+                "median_strength": null,
+                "mean_return": null,
+                "n_high_above_entry": 0
+              }
+            },
+            "conditions": [
+              "supertrend_bullish",
+              "above_cloud"
+            ]
+          },
+          {
+            "n_events": 14,
+            "horizons": {
+              "1": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 8,
+                "n_failure": 6,
+                "success_rate_pct": 57.14,
+                "mean_strength_pct": 0.47,
+                "median_strength_pct": 0.29,
+                "mean_return_pct": 0.47,
+                "n_high_above_entry": 14
+              },
+              "3": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 8,
+                "success_rate_pct": 42.86,
+                "mean_strength_pct": 0.54,
+                "median_strength_pct": -0.29,
+                "mean_return_pct": 0.54,
+                "n_high_above_entry": 14
+              },
+              "5": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 9,
+                "n_failure": 5,
+                "success_rate_pct": 64.29,
+                "mean_strength_pct": 1.65,
+                "median_strength_pct": 1.45,
+                "mean_return_pct": 1.65,
+                "n_high_above_entry": 14
+              },
+              "10": {
+                "n_complete": 14,
+                "n_incomplete": 0,
+                "n_success": 10,
+                "n_failure": 4,
+                "success_rate_pct": 71.43,
+                "mean_strength_pct": 2.28,
+                "median_strength_pct": 2.08,
+                "mean_return_pct": 2.28,
+                "n_high_above_entry": 14
+              }
+            },
+            "conditions": [
+              "supertrend_bearish",
+              "below_cloud"
+            ]
+          }
+        ],
+        "incomplete_event_dates": [],
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:supertrend_bullish+above_cloud"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "OYAKC",
+        "as_of": "2026-09-10",
+        "analysis_id": "ea3f340e4e7b"
+      },
+      "shown_to_model": {
+        "status": "PASS_WITH_WARNINGS",
+        "hard_blocks": [],
+        "warnings": [
+          {
+            "code": "FEW_HISTORICAL_EVENTS",
+            "severity": "soft",
+            "detail": "14 comparable events"
+          }
+        ],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS_WITH_WARNINGS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS:supertrend_bullish+above_cloud",
+    "[E4] küçük örneklem uyarısı: FEW_HISTORICAL_EVENTS",
+    "[E4] kalite kapısı PASS_WITH_WARNINGS: FEW_HISTORICAL_EVENTS"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "TECHNICAL_REVERSAL_CANDIDATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E3] OYAKC için 2024-01-01 – 2026-09-02 döneminde RSI dibi (RSI yerel dip) (rsi_local_trough) 14 kez gerçekleşti. Penceresi tamamlanan 14 olayın 9 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 8 başarı / 6 başarısızlık (%57,14), ortalama dönüş gücü %0,47; 3 gün: 6 başarı / 8 başarısızlık (%42,86), ortalama dönüş gücü %0,54; 5 gün: 9 başarı / 5 başarısızlık (%64,29), ortalama dönüş gücü %1,65; 10 gün: 10 başarı / 4 başarısızlık (%71,43), ortalama dönüş gücü %2,28. Birleşik koşul (supertrend_bullish + above_cloud) ile hiç olay yok. Birleşik koşul (supertrend_bearish + below_cloud): 14 olay; 5 gün: 9 başarı / 5 başarısızlık (%64,29), ortalama dönüş gücü %1,65. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 51,4376, Supertrend bullish, bulut konumu above. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 31,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:58:08.528+00:00",
+    "finished_at": "2026-11-27T14:00:13.684+00:00"
+  }
+}

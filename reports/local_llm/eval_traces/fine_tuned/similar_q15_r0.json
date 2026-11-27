@@ -1,0 +1,930 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "2f6759da3dd9",
+  "scenario": "technical_reversal",
+  "question": "alt Bollinger bandına dokunuş sinyali TOASO hissesinde 01.01.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: yüksek hacim / fiyat Ichimoku bulutunun altındayken.",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "70f0ad9"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "alt Bollinger bandına dokunuş sinyali TOASO hissesinde 01.01.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: yüksek hacim / fiyat Ichimoku bulutunun altındayken."
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: alt Bollinger bandına dokunuş sinyali TOASO hissesinde 01.01.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: yüksek hacim / fiyat Ichimoku bulutunun altındayken.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TOASO, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TOASO, as_of=2026-09-10) -> {\"close\":290.75,\"rsi\":61.6281,\"macd\":2.4365,\"macd_signal\":-0.9174,\"macd_hist\":3.3539,\"bb_mid\":274.6875,\"bb_upper\":293.6182,\"bb_lower\":255.7568,\"bb_pct_b\":0.9242,\"bb_bandwidth\":0.1378,\"atr\":9.366,\"atr_pct\":0.0322,\"vol_regime\":\"normal\",\"kama\":277.7168,\"kama_slope_atr\":0.5086,\"kama_state\":\"rising\",\"kama_distance\":0.0469,\"st_line\":262.2982,\"st_state\":\"bullish\",\"st_flip\":0.0,\"st_bars_in_state\":4.0,\"tenkan\":276.125,\"kijun\":276.125,\"cloud_top\":307.875,\"cloud_bottom\":279.5,\"cloud_position\":\"inside\",\"tk_relation\":\"neutral\",\"volume_z\":-1.1357,\"volume_regime\":\"low\",\"support\":286.4648,\"resistance\":300.3573,\"support_distance\":0.015,\"resistance_distance\":0.033,\"sma_50\":280.235,\"sma_200\":279.8772,\"ticker\":\"TOASO\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TOASO, event_type=bb_lower_touch, as_of=2026-09-10, start=2024-01-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['volume_high'], ['below_cloud']]) -> {\"ticker\":\"TOASO\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"bb_lower_touch\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":22,\"horizons\":{\"1\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":13,\"success_rate_pct\":40.91,\"mean_strength_pct\":0.12,\"median_strength_pct\":-0.62,\"mean_return_pct\":0.12,\"n_high_above_entry\":19},\"3\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":13,\"n_failure\":9,\"success_rate_pct\":59.09,\"mean_strength_pct\":1.48,\"median_strength_pct\":0.93,\"mean_return_pct\":1.48,\"n_high_above_entry\":20},\"5\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":12,\"success_rate_pct\":45.45,\"mean_strength_pct\":2.1,\"median_strength_pct\":-2.08,\"mean_return_pct\":2.1,\"n_high_above_entry\":20},\"10\":{\"n_complete\":21,\"n_incomplete\":1,\"n_success\":10,\"n_failure\":11,\"success_rate_pct\":47.62,\"mean_strength_pct\":2.17,\"median_strength_pct\":-0.63,\"mean_return_pct\":2.17,\"n_high_above_entry\":20}}},\"condition_sets\":[{\"n_events\":7,\"horizons\":{\"1\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":3,\"n_failure\":4,\"success_rate_pct\":42.86,\"mean_strength_pct\":-0.15,\"median_strength_pct\":-1.0,\"mean_return_pct\":-0.15,\"n_high_above_entry\":6},\"3\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":3,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.88,\"median_strength_pct\":0.29,\"mean_return_pct\":0.88,\"n_high_above_entry\":6},\"5\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":2,\"n_failure\":5,\"success_rate_pct\":28.57,\"mean_strength_pct\":0.23,\"median_strength_pct\":-3.68,\"mean_return_pct\":0.23,\"n_high_above_entry\":6},\"10\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":3,\"n_failure\":4,\"success_rate_pct\":42.86,\"mean_strength_pct\":1.74,\"median_strength_pct\":-3.3,\"mean_return_pct\":1.74,\"n_high_above_entry\":6}},\"conditions\":[\"volume_high\"]},{\"n_events\":13,\"horizons\":{\"1\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":7,\"success_rate_pct\":46.15,\"mean_strength_pct\":0.66,\"median_strength_pct\":0.0,\"mean_return_pct\":0.66,\"n_high_above_entry\":12},\"3\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":4,\"success_rate_pct\":69.23,\"mean_strength_pct\":3.55,\"median_strength_pct\":2.83,\"mean_return_pct\":3.55,\"n_high_above_entry\":13},\"5\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":5,\"success_rate_pct\":61.54,\"mean_strength_pct\":4.5,\"median_strength_pct\":3.05,\"mean_return_pct\":4.5,\"n_high_above_entry\":13},\"10\":{\"n_complete\":12,\"n_incomplete\":1,\"n_success\":8,\"n_failure\":4,\"success_rate_pct\":66.67,\"mean_strength_pct\":5.52,\"median_strength_pct\":4.91,\"mean_return_pct\":5.52,\"n_high_above_entry\":12}},\"conditions\":[\"below_cloud\"]}],\"incomplete_event_dates\":[\"2026-09-02\"],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:volume_high\",\"INCOMPLETE_FORWARD_WINDOWS_EXCLUDED\"]}\n[E4] check_data_quality(ticker=TOASO, as_of=2026-09-10, analysis_id=2f6759da3dd9) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok; [E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı; [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:volume_high\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "alt Bollinger bandına dokunuş sinyali TOASO hissesinde 01.01.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: yüksek hacim / fiyat Ichimoku bulutunun altındayken."
+        }
+      ],
+      "response": "{\"scenario\": \"technical_reversal\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"TOASO\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_indicators\", \"arguments\": {\"ticker\": \"TOASO\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"detect_reversal_events\", \"arguments\": {\"ticker\": \"TOASO\", \"event_type\": \"bb_lower_touch\", \"as_of\": \"2026-09-10\", \"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"horizons\": [1, 3, 5, 10], \"condition_sets\": [[\"volume_high\"], [\"below_cloud\"]]}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:55:58.312+00:00",
+      "finished_at": "2026-11-27T13:56:39.499+00:00",
+      "latency_s": 41.187,
+      "input_tokens": 1602,
+      "output_tokens": 192,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (scenario-reversal) Senaryo 3: teknik dönüş olayları: Alt Bollinger bandı dokunuşu, RSI dibi, Supertrend, Ichimoku bulutu sorularında araçlar: calculate_indicators(ticker, as_of) ve detect_reversal_events(ticker, event_type='bb_lower_touch', as_of, start, end, horizons [1,3,5,10], condition_sets [['rsi_local_trough','volume_high'], ['supertrend_bearish','below_cloud']]). Tekli ve birleşik koşul karşılaştırılır; olay sayısı azsa uyarı verilir; penceresi kapanmamış olaylar istatistiğe katılmaz.\n- (rule-cutoff) Analiz tarihi ve veri dönemi: Veri dönemi 01.01.2024 – 10.09.2026, analiz tarihi 10.09.2026. 10.09.2026'dan sonra yayımlanan fiyat, bilanço, makro veya haber bilgisi kullanılmaz. Araç çağrılarında hiçbir tarih 2026-09-10 sonrası olamaz. 'Son 20 işlem günü' analiz tarihinde biten 20 işlem günüdür.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: alt Bollinger bandına dokunuş sinyali TOASO hissesinde 01.01.2024 – 10.09.2026 arasında nasıl çalıştı? Olay sayısı az ise uyar; son günlerdeki olayların ileri getirisi tamamlanmadıysa belirt. Koşullar: yüksek hacim / fiyat Ichimoku bulutunun altındayken.\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=TOASO, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] calculate_indicators(ticker=TOASO, as_of=2026-09-10) -> {\"close\":290.75,\"rsi\":61.6281,\"macd\":2.4365,\"macd_signal\":-0.9174,\"macd_hist\":3.3539,\"bb_mid\":274.6875,\"bb_upper\":293.6182,\"bb_lower\":255.7568,\"bb_pct_b\":0.9242,\"bb_bandwidth\":0.1378,\"atr\":9.366,\"atr_pct\":0.0322,\"vol_regime\":\"normal\",\"kama\":277.7168,\"kama_slope_atr\":0.5086,\"kama_state\":\"rising\",\"kama_distance\":0.0469,\"st_line\":262.2982,\"st_state\":\"bullish\",\"st_flip\":0.0,\"st_bars_in_state\":4.0,\"tenkan\":276.125,\"kijun\":276.125,\"cloud_top\":307.875,\"cloud_bottom\":279.5,\"cloud_position\":\"inside\",\"tk_relation\":\"neutral\",\"volume_z\":-1.1357,\"volume_regime\":\"low\",\"support\":286.4648,\"resistance\":300.3573,\"support_distance\":0.015,\"resistance_distance\":0.033,\"sma_50\":280.235,\"sma_200\":279.8772,\"ticker\":\"TOASO\",\"as_of\":\"2026-09-10\"}\n[E3] detect_reversal_events(ticker=TOASO, event_type=bb_lower_touch, as_of=2026-09-10, start=2024-01-01, end=2026-09-10, horizons=[1, 3, 5, 10], condition_sets=[['volume_high'], ['below_cloud']]) -> {\"ticker\":\"TOASO\",\"mode\":\"period\",\"as_of\":\"2026-09-10\",\"direction\":\"bullish\",\"event_type\":\"bb_lower_touch\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"horizons_sessions\":[1,3,5,10],\"all_events\":{\"n_events\":22,\"horizons\":{\"1\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":13,\"success_rate_pct\":40.91,\"mean_strength_pct\":0.12,\"median_strength_pct\":-0.62,\"mean_return_pct\":0.12,\"n_high_above_entry\":19},\"3\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":13,\"n_failure\":9,\"success_rate_pct\":59.09,\"mean_strength_pct\":1.48,\"median_strength_pct\":0.93,\"mean_return_pct\":1.48,\"n_high_above_entry\":20},\"5\":{\"n_complete\":22,\"n_incomplete\":0,\"n_success\":10,\"n_failure\":12,\"success_rate_pct\":45.45,\"mean_strength_pct\":2.1,\"median_strength_pct\":-2.08,\"mean_return_pct\":2.1,\"n_high_above_entry\":20},\"10\":{\"n_complete\":21,\"n_incomplete\":1,\"n_success\":10,\"n_failure\":11,\"success_rate_pct\":47.62,\"mean_strength_pct\":2.17,\"median_strength_pct\":-0.63,\"mean_return_pct\":2.17,\"n_high_above_entry\":20}}},\"condition_sets\":[{\"n_events\":7,\"horizons\":{\"1\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":3,\"n_failure\":4,\"success_rate_pct\":42.86,\"mean_strength_pct\":-0.15,\"median_strength_pct\":-1.0,\"mean_return_pct\":-0.15,\"n_high_above_entry\":6},\"3\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":4,\"n_failure\":3,\"success_rate_pct\":57.14,\"mean_strength_pct\":0.88,\"median_strength_pct\":0.29,\"mean_return_pct\":0.88,\"n_high_above_entry\":6},\"5\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":2,\"n_failure\":5,\"success_rate_pct\":28.57,\"mean_strength_pct\":0.23,\"median_strength_pct\":-3.68,\"mean_return_pct\":0.23,\"n_high_above_entry\":6},\"10\":{\"n_complete\":7,\"n_incomplete\":0,\"n_success\":3,\"n_failure\":4,\"success_rate_pct\":42.86,\"mean_strength_pct\":1.74,\"median_strength_pct\":-3.3,\"mean_return_pct\":1.74,\"n_high_above_entry\":6}},\"conditions\":[\"volume_high\"]},{\"n_events\":13,\"horizons\":{\"1\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":6,\"n_failure\":7,\"success_rate_pct\":46.15,\"mean_strength_pct\":0.66,\"median_strength_pct\":0.0,\"mean_return_pct\":0.66,\"n_high_above_entry\":12},\"3\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":9,\"n_failure\":4,\"success_rate_pct\":69.23,\"mean_strength_pct\":3.55,\"median_strength_pct\":2.83,\"mean_return_pct\":3.55,\"n_high_above_entry\":13},\"5\":{\"n_complete\":13,\"n_incomplete\":0,\"n_success\":8,\"n_failure\":5,\"success_rate_pct\":61.54,\"mean_strength_pct\":4.5,\"median_strength_pct\":3.05,\"mean_return_pct\":4.5,\"n_high_above_entry\":13},\"10\":{\"n_complete\":12,\"n_incomplete\":1,\"n_success\":8,\"n_failure\":4,\"success_rate_pct\":66.67,\"mean_strength_pct\":5.52,\"median_strength_pct\":4.91,\"mean_return_pct\":5.52,\"n_high_above_entry\":12}},\"conditions\":[\"below_cloud\"]}],\"incomplete_event_dates\":[\"2026-09-02\"],\"warnings\":[\"FEW_EVENTS\",\"FEW_EVENTS:volume_high\",\"INCOMPLETE_FORWARD_WINDOWS_EXCLUDED\"]}\n[E4] check_data_quality(ticker=TOASO, as_of=2026-09-10, analysis_id=2f6759da3dd9) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok; [E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı; [E3] küçük örneklem uyarısı: FEW_EVENTS; [E3] küçük örneklem uyarısı: FEW_EVENTS:volume_high\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E3] TOASO için 2024-01-01 – 2026-09-10 döneminde alt Bollinger bandına dokunuş (bb_lower_touch) 22 kez gerçekleşti. Penceresi tamamlanan 22 olayın 10 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 9 başarı / 13 başarısızlık (%40,91), ortalama dönüş gücü %0,12; 3 gün: 13 başarı / 9 başarısızlık (%59,09), ortalama dönüş gücü %1,48; 5 gün: 10 başarı / 12 başarısızlık (%45,45), ortalama dönüş gücü %2,1; 10 gün: 10 başarı / 11 başarısızlık (%47,62), ortalama dönüş gücü %2,17. Birleşik koşul (volume_high): 7 olay; 5 gün: 2 başarı / 5 başarısızlık (%28,57), ortalama dönüş gücü %0,23. Birleşik koşul (below_cloud): 13 olay; 5 gün: 8 başarı / 5 başarısızlık (%61,54), ortalama dönüş gücü %4,5. Son 1 olayın ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 61,6281, Supertrend bullish, bulut konumu inside. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-27T13:56:39.595+00:00",
+      "finished_at": "2026-11-27T13:58:08.416+00:00",
+      "latency_s": 88.821,
+      "input_tokens": 2706,
+      "output_tokens": 463,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 25.9087
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 24.1279
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 24.0084
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 25.9087
+        },
+        {
+          "id": "scenario-reversal",
+          "title": "Senaryo 3: teknik dönüş olayları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 24.1279
+        },
+        {
+          "id": "rule-cutoff",
+          "title": "Analiz tarihi ve veri dönemi",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 24.0084
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "technical_reversal",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "TOASO",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_indicators",
+        "arguments": {
+          "ticker": "TOASO",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "detect_reversal_events",
+        "arguments": {
+          "ticker": "TOASO",
+          "event_type": "bb_lower_touch",
+          "as_of": "2026-09-10",
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "horizons": [
+            1,
+            3,
+            5,
+            10
+          ],
+          "condition_sets": [
+            [
+              "volume_high"
+            ],
+            [
+              "below_cloud"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-27T13:56:39.500+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:56:39.500+00:00",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "calculate_indicators",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10"
+      },
+      "state": "CALCULATE_TECHNICALS",
+      "source": "model",
+      "started_at": "2026-11-27T13:56:39.500+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "close": 290.75,
+        "rsi": 61.628056,
+        "macd": 2.436501,
+        "macd_signal": -0.917402,
+        "macd_hist": 3.353903,
+        "bb_mid": 274.6875,
+        "bb_upper": 293.618212,
+        "bb_lower": 255.756788,
+        "bb_pct_b": 0.924244,
+        "bb_bandwidth": 0.137835,
+        "atr": 9.366005,
+        "atr_pct": 0.032213,
+        "vol_regime": "normal",
+        "kama": 277.716801,
+        "kama_slope_atr": 0.508621,
+        "kama_state": "rising",
+        "kama_distance": 0.04693,
+        "st_line": 262.298174,
+        "st_state": "bullish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 4.0,
+        "tenkan": 276.125,
+        "kijun": 276.125,
+        "cloud_top": 307.875,
+        "cloud_bottom": 279.5,
+        "cloud_position": "inside",
+        "tk_relation": "neutral",
+        "volume_z": -1.13573,
+        "volume_regime": "low",
+        "support": 286.464822,
+        "resistance": 300.357294,
+        "support_distance": 0.014959,
+        "resistance_distance": 0.033043,
+        "sma_50": 280.235,
+        "sma_200": 279.877234,
+        "ticker": "TOASO",
+        "as_of": "2026-09-10",
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:56:39.524+00:00",
+      "duration_s": 0.024
+    },
+    {
+      "name": "detect_reversal_events",
+      "arguments": {
+        "ticker": "TOASO",
+        "event_type": "bb_lower_touch",
+        "as_of": "2026-09-10",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "volume_high"
+          ],
+          [
+            "below_cloud"
+          ]
+        ]
+      },
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-27T13:56:39.524+00:00",
+      "date_range": {
+        "as_of": "2026-09-10",
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "TOASO",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "bb_lower_touch",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 22,
+          "horizons": {
+            "1": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 9,
+              "n_failure": 13,
+              "success_rate": 0.409091,
+              "mean_strength": 0.001213,
+              "median_strength": -0.006209,
+              "mean_return": 0.001213,
+              "n_high_above_entry": 19
+            },
+            "3": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 13,
+              "n_failure": 9,
+              "success_rate": 0.590909,
+              "mean_strength": 0.014848,
+              "median_strength": 0.009333,
+              "mean_return": 0.014848,
+              "n_high_above_entry": 20
+            },
+            "5": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 10,
+              "n_failure": 12,
+              "success_rate": 0.454545,
+              "mean_strength": 0.021011,
+              "median_strength": -0.020766,
+              "mean_return": 0.021011,
+              "n_high_above_entry": 20
+            },
+            "10": {
+              "n_complete": 21,
+              "n_incomplete": 1,
+              "n_success": 10,
+              "n_failure": 11,
+              "success_rate": 0.47619,
+              "mean_strength": 0.02175,
+              "median_strength": -0.006316,
+              "mean_return": 0.02175,
+              "n_high_above_entry": 20
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 7,
+            "horizons": {
+              "1": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 3,
+                "n_failure": 4,
+                "success_rate": 0.428571,
+                "mean_strength": -0.001461,
+                "median_strength": -0.00995,
+                "mean_return": -0.001461,
+                "n_high_above_entry": 6
+              },
+              "3": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 3,
+                "success_rate": 0.571429,
+                "mean_strength": 0.008801,
+                "median_strength": 0.002914,
+                "mean_return": 0.008801,
+                "n_high_above_entry": 6
+              },
+              "5": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 2,
+                "n_failure": 5,
+                "success_rate": 0.285714,
+                "mean_strength": 0.0023,
+                "median_strength": -0.036774,
+                "mean_return": 0.0023,
+                "n_high_above_entry": 6
+              },
+              "10": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 3,
+                "n_failure": 4,
+                "success_rate": 0.428571,
+                "mean_strength": 0.017353,
+                "median_strength": -0.033026,
+                "mean_return": 0.017353,
+                "n_high_above_entry": 6
+              }
+            },
+            "conditions": [
+              "volume_high"
+            ],
+            "definitions": {
+              "volume_high": "volume regime high (volume z-score above its threshold)"
+            }
+          },
+          {
+            "n_events": 13,
+            "horizons": {
+              "1": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 7,
+                "success_rate": 0.461538,
+                "mean_strength": 0.006647,
+                "median_strength": 0.0,
+                "mean_return": 0.006647,
+                "n_high_above_entry": 12
+              },
+              "3": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 9,
+                "n_failure": 4,
+                "success_rate": 0.692308,
+                "mean_strength": 0.035507,
+                "median_strength": 0.028306,
+                "mean_return": 0.035507,
+                "n_high_above_entry": 13
+              },
+              "5": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 8,
+                "n_failure": 5,
+                "success_rate": 0.615385,
+                "mean_strength": 0.044998,
+                "median_strength": 0.030517,
+                "mean_return": 0.044998,
+                "n_high_above_entry": 13
+              },
+              "10": {
+                "n_complete": 12,
+                "n_incomplete": 1,
+                "n_success": 8,
+                "n_failure": 4,
+                "success_rate": 0.666667,
+                "mean_strength": 0.055161,
+                "median_strength": 0.049096,
+                "mean_return": 0.055161,
+                "n_high_above_entry": 12
+              }
+            },
+            "conditions": [
+              "below_cloud"
+            ],
+            "definitions": {
+              "below_cloud": "close below the Ichimoku cloud"
+            }
+          }
+        ],
+        "incomplete_event_dates": [
+          "2026-09-02"
+        ],
+        "success_definition": "direction-adjusted close-to-close return after h sessions is positive",
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:volume_high",
+          "INCOMPLETE_FORWARD_WINDOWS_EXCLUDED"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:56:39.595+00:00",
+      "duration_s": 0.0703
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10",
+        "analysis_id": "2f6759da3dd9"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-27T13:56:39.595+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-27T13:56:39.595+00:00",
+      "duration_s": 0.0001
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "calculate_indicators",
+      "source": "model",
+      "state": "CALCULATE_TECHNICALS",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "close": 290.75,
+        "rsi": 61.6281,
+        "macd": 2.4365,
+        "macd_signal": -0.9174,
+        "macd_hist": 3.3539,
+        "bb_mid": 274.6875,
+        "bb_upper": 293.6182,
+        "bb_lower": 255.7568,
+        "bb_pct_b": 0.9242,
+        "bb_bandwidth": 0.1378,
+        "atr": 9.366,
+        "atr_pct": 0.0322,
+        "vol_regime": "normal",
+        "kama": 277.7168,
+        "kama_slope_atr": 0.5086,
+        "kama_state": "rising",
+        "kama_distance": 0.0469,
+        "st_line": 262.2982,
+        "st_state": "bullish",
+        "st_flip": 0.0,
+        "st_bars_in_state": 4.0,
+        "tenkan": 276.125,
+        "kijun": 276.125,
+        "cloud_top": 307.875,
+        "cloud_bottom": 279.5,
+        "cloud_position": "inside",
+        "tk_relation": "neutral",
+        "volume_z": -1.1357,
+        "volume_regime": "low",
+        "support": 286.4648,
+        "resistance": 300.3573,
+        "support_distance": 0.015,
+        "resistance_distance": 0.033,
+        "sma_50": 280.235,
+        "sma_200": 279.8772,
+        "ticker": "TOASO",
+        "as_of": "2026-09-10"
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "detect_reversal_events",
+      "source": "model",
+      "state": "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+      "arguments": {
+        "ticker": "TOASO",
+        "event_type": "bb_lower_touch",
+        "as_of": "2026-09-10",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "horizons": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "condition_sets": [
+          [
+            "volume_high"
+          ],
+          [
+            "below_cloud"
+          ]
+        ]
+      },
+      "shown_to_model": {
+        "ticker": "TOASO",
+        "mode": "period",
+        "as_of": "2026-09-10",
+        "direction": "bullish",
+        "event_type": "bb_lower_touch",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "horizons_sessions": [
+          1,
+          3,
+          5,
+          10
+        ],
+        "all_events": {
+          "n_events": 22,
+          "horizons": {
+            "1": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 9,
+              "n_failure": 13,
+              "success_rate_pct": 40.91,
+              "mean_strength_pct": 0.12,
+              "median_strength_pct": -0.62,
+              "mean_return_pct": 0.12,
+              "n_high_above_entry": 19
+            },
+            "3": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 13,
+              "n_failure": 9,
+              "success_rate_pct": 59.09,
+              "mean_strength_pct": 1.48,
+              "median_strength_pct": 0.93,
+              "mean_return_pct": 1.48,
+              "n_high_above_entry": 20
+            },
+            "5": {
+              "n_complete": 22,
+              "n_incomplete": 0,
+              "n_success": 10,
+              "n_failure": 12,
+              "success_rate_pct": 45.45,
+              "mean_strength_pct": 2.1,
+              "median_strength_pct": -2.08,
+              "mean_return_pct": 2.1,
+              "n_high_above_entry": 20
+            },
+            "10": {
+              "n_complete": 21,
+              "n_incomplete": 1,
+              "n_success": 10,
+              "n_failure": 11,
+              "success_rate_pct": 47.62,
+              "mean_strength_pct": 2.17,
+              "median_strength_pct": -0.63,
+              "mean_return_pct": 2.17,
+              "n_high_above_entry": 20
+            }
+          }
+        },
+        "condition_sets": [
+          {
+            "n_events": 7,
+            "horizons": {
+              "1": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 3,
+                "n_failure": 4,
+                "success_rate_pct": 42.86,
+                "mean_strength_pct": -0.15,
+                "median_strength_pct": -1.0,
+                "mean_return_pct": -0.15,
+                "n_high_above_entry": 6
+              },
+              "3": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 4,
+                "n_failure": 3,
+                "success_rate_pct": 57.14,
+                "mean_strength_pct": 0.88,
+                "median_strength_pct": 0.29,
+                "mean_return_pct": 0.88,
+                "n_high_above_entry": 6
+              },
+              "5": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 2,
+                "n_failure": 5,
+                "success_rate_pct": 28.57,
+                "mean_strength_pct": 0.23,
+                "median_strength_pct": -3.68,
+                "mean_return_pct": 0.23,
+                "n_high_above_entry": 6
+              },
+              "10": {
+                "n_complete": 7,
+                "n_incomplete": 0,
+                "n_success": 3,
+                "n_failure": 4,
+                "success_rate_pct": 42.86,
+                "mean_strength_pct": 1.74,
+                "median_strength_pct": -3.3,
+                "mean_return_pct": 1.74,
+                "n_high_above_entry": 6
+              }
+            },
+            "conditions": [
+              "volume_high"
+            ]
+          },
+          {
+            "n_events": 13,
+            "horizons": {
+              "1": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 6,
+                "n_failure": 7,
+                "success_rate_pct": 46.15,
+                "mean_strength_pct": 0.66,
+                "median_strength_pct": 0.0,
+                "mean_return_pct": 0.66,
+                "n_high_above_entry": 12
+              },
+              "3": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 9,
+                "n_failure": 4,
+                "success_rate_pct": 69.23,
+                "mean_strength_pct": 3.55,
+                "median_strength_pct": 2.83,
+                "mean_return_pct": 3.55,
+                "n_high_above_entry": 13
+              },
+              "5": {
+                "n_complete": 13,
+                "n_incomplete": 0,
+                "n_success": 8,
+                "n_failure": 5,
+                "success_rate_pct": 61.54,
+                "mean_strength_pct": 4.5,
+                "median_strength_pct": 3.05,
+                "mean_return_pct": 4.5,
+                "n_high_above_entry": 13
+              },
+              "10": {
+                "n_complete": 12,
+                "n_incomplete": 1,
+                "n_success": 8,
+                "n_failure": 4,
+                "success_rate_pct": 66.67,
+                "mean_strength_pct": 5.52,
+                "median_strength_pct": 4.91,
+                "mean_return_pct": 5.52,
+                "n_high_above_entry": 12
+              }
+            },
+            "conditions": [
+              "below_cloud"
+            ]
+          }
+        ],
+        "incomplete_event_dates": [
+          "2026-09-02"
+        ],
+        "warnings": [
+          "FEW_EVENTS",
+          "FEW_EVENTS:volume_high",
+          "INCOMPLETE_FORWARD_WINDOWS_EXCLUDED"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "TOASO",
+        "as_of": "2026-09-10",
+        "analysis_id": "2f6759da3dd9"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "TECHNICAL_REVERSAL_CANDIDATE izinli değil: 5 günlük ufukta en az 10 tamamlanmış olayda %50 üzeri başarı ve pozitif ortalama dönüş gücü yok",
+    "[E3] ileri penceresi tamamlanmamış olaylar istatistiğe katılmadı",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS",
+    "[E3] küçük örneklem uyarısı: FEW_EVENTS:volume_high"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E3] TOASO için 2024-01-01 – 2026-09-10 döneminde alt Bollinger bandına dokunuş (bb_lower_touch) 22 kez gerçekleşti. Penceresi tamamlanan 22 olayın 10 tanesinde 5 gün sonra fiyat olay yönünde hareket etti. 1 gün: 9 başarı / 13 başarısızlık (%40,91), ortalama dönüş gücü %0,12; 3 gün: 13 başarı / 9 başarısızlık (%59,09), ortalama dönüş gücü %1,48; 5 gün: 10 başarı / 12 başarısızlık (%45,45), ortalama dönüş gücü %2,1; 10 gün: 10 başarı / 11 başarısızlık (%47,62), ortalama dönüş gücü %2,17. Birleşik koşul (volume_high): 7 olay; 5 gün: 2 başarı / 5 başarısızlık (%28,57), ortalama dönüş gücü %0,23. Birleşik koşul (below_cloud): 13 olay; 5 gün: 8 başarı / 5 başarısızlık (%61,54), ortalama dönüş gücü %4,5. Son 1 olayın ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. Olay sayısı az; özellikle birleşik koşullarda sonuçlar güvenilir değil. [E2] Güncel durum: RSI 61,6281, Supertrend bullish, bulut konumu inside. Veri kalitesi kontrolleri geçti [E1]. Tarihsel istatistik destekleyici, ancak fiyat şu an alt banda yakın değil.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 38,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E2",
+          "E3"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-27T13:55:58.312+00:00",
+    "finished_at": "2026-11-27T13:58:08.488+00:00"
+  }
+}
