@@ -53,7 +53,7 @@ class OllamaClient:
     thinking_level = "none"
 
     def __init__(self, model: str, host: str = DEFAULT_HOST, temperature: float = 0.0,
-                 seed: int = DEFAULT_SEED, num_ctx: int = 8192, num_predict: int = 1024,
+                 seed: int = DEFAULT_SEED, num_ctx: int = 8192, num_predict: int = 2048,
                  timeout_s: float = 900.0, http_post: HttpPost | None = None):
         self.model = model
         self.host = assert_local(host.rstrip("/"))
@@ -124,7 +124,7 @@ class LlamaCppClient:
 
     def __init__(self, model: str, host: str = "http://127.0.0.1:8081",
                  lora_scale: float = 1.0, temperature: float = 0.0, seed: int = DEFAULT_SEED,
-                 max_tokens: int = 1024, timeout_s: float = 900.0,
+                 max_tokens: int = 2048, timeout_s: float = 900.0,
                  http_post: HttpPost | None = None, http_get: HttpPost | None = None):
         self.model = model
         self.host = assert_local(host.rstrip("/"))
@@ -185,7 +185,7 @@ class HFAdapterClient:
     thinking_level = "none"
 
     def __init__(self, base_model: str, adapter_dir: str | None, seed: int = DEFAULT_SEED,
-                 max_new_tokens: int = 1024, device: str | None = None):
+                 max_new_tokens: int = 2048, device: str | None = None):
         try:
             import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer

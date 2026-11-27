@@ -157,6 +157,7 @@ def test_llamacpp_client_switches_adapter_and_sends_schema():
     assert url == "http://127.0.0.1:8081/v1/chat/completions"
     assert p["lora"] == [{"id": 0, "scale": 1.0}] and sent[1][1]["lora"][0]["scale"] == 0.0
     assert p["temperature"] == 0.0 and p["seed"] == 481 and p["cache_prompt"] is False
+    assert p["max_tokens"] == 2048  # long statement answers must reach the final state line
     assert p["response_format"]["json_schema"]["schema"] == {"type": "object"}
     d = ft.describe()
     assert d["base_gguf"] == "/b.gguf" and d["lora_adapters"] == ["/a.gguf"]
