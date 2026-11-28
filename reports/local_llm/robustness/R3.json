@@ -1,0 +1,1286 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "33d181b8bfeb",
+  "scenario": "R3",
+  "question": "PGSUS'un son açıklanan bilançosundan sonra fiyat nasıl tepki verdi, şu an teknik göstergeler ne durumda?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "94b840d"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "PGSUS'un son açıklanan bilançosundan sonra fiyat nasıl tepki verdi, şu an teknik göstergeler ne durumda?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: PGSUS'un son açıklanan bilançosundan sonra fiyat nasıl tepki verdi, şu an teknik göstergeler ne durumda?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=PGSUS, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] get_fundamental_metrics(ticker=PGSUS, start=2024-01-01, end=2026-09-10) -> {\"mode\":\"period\",\"available\":true,\"ticker\":\"PGSUS\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"n_reports\":7,\"reports\":[{\"fiscal_period\":\"2024Q4\",\"period_end\":\"2024-12-31\",\"kap_disclosure_ts\":\"2025-03-04\",\"available_from\":\"2025-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":29.36,\"ebitda_margin_yoy_change_pct\":-0.26,\"ebitda_margin_change_vs_prev_report\":null,\"net_debt_to_ebitda\":3.9614,\"net_debt_to_ebitda_change_vs_prev_report\":null,\"revenue_growth_ytd_pct\":58.54,\"improving\":false},{\"fiscal_period\":\"2025Q1\",\"period_end\":\"2025-03-31\",\"kap_disclosure_ts\":\"2025-05-08\",\"available_from\":\"2025-05-09\",\"is_bank\":false,\"ebitda_margin_pct\":-0.87,\"ebitda_margin_yoy_change_pct\":-9.16,\"ebitda_margin_change_vs_prev_report_pct\":-30.23,\"net_debt_to_ebitda\":-176.2145,\"net_debt_to_ebitda_change_vs_prev_report\":-180.1759,\"revenue_growth_ytd_pct\":35.63,\"improving\":false},{\"fiscal_period\":\"2025Q2\",\"period_end\":\"2025-06-30\",\"kap_disclosure_ts\":\"2025-08-12\",\"available_from\":\"2025-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":10.97,\"ebitda_margin_yoy_change_pct\":-10.69,\"ebitda_margin_change_vs_prev_report_pct\":11.84,\"net_debt_to_ebitda\":11.238,\"net_debt_to_ebitda_change_vs_prev_report\":187.4525,\"revenue_growth_ytd_pct\":41.05,\"improving\":false},{\"fiscal_period\":\"2025Q3\",\"period_end\":\"2025-09-30\",\"kap_disclosure_ts\":\"2025-11-07\",\"available_from\":\"2025-11-10\",\"is_bank\":false,\"ebitda_margin_pct\":21.09,\"ebitda_margin_yoy_change_pct\":-8.23,\"ebitda_margin_change_vs_prev_report_pct\":10.12,\"net_debt_to_ebitda\":5.2509,\"net_debt_to_ebitda_change_vs_prev_report\":-5.9871,\"revenue_growth_ytd_pct\":36.12,\"improving\":false},{\"fiscal_period\":\"2025Q4\",\"period_end\":\"2025-12-31\",\"kap_disclosure_ts\":\"2026-03-04\",\"available_from\":\"2026-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":19.93,\"ebitda_margin_yoy_change_pct\":-9.42,\"ebitda_margin_change_vs_prev_report_pct\":-1.15,\"net_debt_to_ebitda\":5.8047,\"net_debt_to_ebitda_change_vs_prev_report\":0.5538,\"revenue_growth_ytd_pct\":37.83,\"improving\":false},{\"fiscal_period\":\"2026Q1\",\"period_end\":\"2026-03-31\",\"kap_disclosure_ts\":\"2026-05-11\",\"available_from\":\"2026-05-12\",\"is_bank\":false,\"ebitda_margin_pct\":2.91,\"ebitda_margin_yoy_change_pct\":3.78,\"ebitda_margin_change_vs_prev_report_pct\":-17.03,\"net_debt_to_ebitda\":47.8532,\"net_debt_to_ebitda_change_vs_prev_report\":42.0485,\"revenue_growth_ytd_pct\":38.89,\"improving\":false},{\"fiscal_period\":\"2026Q2\",\"period_end\":\"2026-06-30\",\"kap_disclosure_ts\":\"2026-08-12\",\"available_from\":\"2026-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":6.58,\"ebitda_margin_yoy_change_pct\":-4.39,\"ebitda_margin_change_vs_prev_report_pct\":3.68,\"net_debt_to_ebitda\":18.859,\"net_debt_to_ebitda_change_vs_prev_report\":-28.9942,\"revenue_growth_ytd_pct\":26.54,\"improving\":false}],\"expected_but_missing_quarters\":[\"2023Q4\",\"2024Q1\",\"2024Q2\",\"2024Q3\"],\"warnings\":[\"PERIODS_MISSING_FROM_DATASET\"]}\n[E3] calculate_fundamental_change(ticker=PGSUS, start=2024-01-01, end=2026-09-10) -> {\"mode\":\"period\",\"available\":true,\"ticker\":\"PGSUS\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"n_reports\":7,\"reports\":[{\"fiscal_period\":\"2024Q4\",\"period_end\":\"2024-12-31\",\"kap_disclosure_ts\":\"2025-03-04\",\"available_from\":\"2025-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":29.36,\"ebitda_margin_yoy_change_pct\":-0.26,\"ebitda_margin_change_vs_prev_report\":null,\"net_debt_to_ebitda\":3.9614,\"net_debt_to_ebitda_change_vs_prev_report\":null,\"revenue_growth_ytd_pct\":58.54,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":9.53,\"car_xu100_pct\":3.86,\"car_sector_pct\":3.62,\"complete\":true},\"5\":{\"ret_pct\":8.54,\"car_xu100_pct\":1.65,\"car_sector_pct\":3.42,\"complete\":true},\"20\":{\"ret_pct\":1.19,\"car_xu100_pct\":6.43,\"car_sector_pct\":5.13,\"complete\":true}}},{\"fiscal_period\":\"2025Q1\",\"period_end\":\"2025-03-31\",\"kap_disclosure_ts\":\"2025-05-08\",\"available_from\":\"2025-05-09\",\"is_bank\":false,\"ebitda_margin_pct\":-0.87,\"ebitda_margin_yoy_change_pct\":-9.16,\"ebitda_margin_change_vs_prev_report_pct\":-30.23,\"net_debt_to_ebitda\":-176.2145,\"net_debt_to_ebitda_change_vs_prev_report\":-180.1759,\"revenue_growth_ytd_pct\":35.63,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":9.4,\"car_xu100_pct\":4.36,\"car_sector_pct\":-0.09,\"complete\":true},\"5\":{\"ret_pct\":7.79,\"car_xu100_pct\":3.59,\"car_sector_pct\":4.98,\"complete\":true},\"20\":{\"ret_pct\":13.7,\"car_xu100_pct\":9.32,\"car_sector_pct\":11.77,\"complete\":true}}},{\"fiscal_period\":\"2025Q2\",\"period_end\":\"2025-06-30\",\"kap_disclosure_ts\":\"2025-08-12\",\"available_from\":\"2025-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":10.97,\"ebitda_margin_yoy_change_pct\":-10.69,\"ebitda_margin_change_vs_prev_report_pct\":11.84,\"net_debt_to_ebitda\":11.238,\"net_debt_to_ebitda_change_vs_prev_report\":187.4525,\"revenue_growth_ytd_pct\":41.05,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-5.69,\"car_xu100_pct\":-4.5,\"car_sector_pct\":-2.71,\"complete\":true},\"5\":{\"ret_pct\":-3.45,\"car_xu100_pct\":-5.1,\"car_sector_pct\":-5.09,\"complete\":true},\"20\":{\"ret_pct\":-16.87,\"car_xu100_pct\":-13.51,\"car_sector_pct\":-9.48,\"complete\":true}}},{\"fiscal_period\":\"2025Q3\",\"period_end\":\"2025-09-30\",\"kap_disclosure_ts\":\"2025-11-07\",\"available_from\":\"2025-11-10\",\"is_bank\":false,\"ebitda_margin_pct\":21.09,\"ebitda_margin_yoy_change_pct\":-8.23,\"ebitda_margin_change_vs_prev_report_pct\":10.12,\"net_debt_to_ebitda\":5.2509,\"net_debt_to_ebitda_change_vs_prev_report\":-5.9871,\"revenue_growth_ytd_pct\":36.12,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-4.59,\"car_xu100_pct\":-1.4,\"car_sector_pct\":-1.88,\"complete\":true},\"5\":{\"ret_pct\":-3.55,\"car_xu100_pct\":-1.47,\"car_sector_pct\":-0.28,\"complete\":true},\"20\":{\"ret_pct\":-3.88,\"car_xu100_pct\":-6.3,\"car_sector_pct\":-5.14,\"complete\":true}}},{\"fiscal_period\":\"2025Q4\",\"period_end\":\"2025-12-31\",\"kap_disclosure_ts\":\"2026-03-04\",\"available_from\":\"2026-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":19.93,\"ebitda_margin_yoy_change_pct\":-9.42,\"ebitda_margin_change_vs_prev_report_pct\":-1.15,\"net_debt_to_ebitda\":5.8047,\"net_debt_to_ebitda_change_vs_prev_report\":0.5538,\"revenue_growth_ytd_pct\":37.83,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-2.53,\"car_xu100_pct\":-1.37,\"car_sector_pct\":1.29,\"complete\":true},\"5\":{\"ret_pct\":-1.54,\"car_xu100_pct\":-4.19,\"car_sector_pct\":-3.28,\"complete\":true},\"20\":{\"ret_pct\":-2.86,\"car_xu100_pct\":-2.81,\"car_sector_pct\":-7.68,\"complete\":true}}},{\"fiscal_period\":\"2026Q1\",\"period_end\":\"2026-03-31\",\"kap_disclosure_ts\":\"2026-05-11\",\"available_from\":\"2026-05-12\",\"is_bank\":false,\"ebitda_margin_pct\":2.91,\"ebitda_margin_yoy_change_pct\":3.78,\"ebitda_margin_change_vs_prev_report_pct\":-17.03,\"net_debt_to_ebitda\":47.8532,\"net_debt_to_ebitda_change_vs_prev_report\":42.0485,\"revenue_growth_ytd_pct\":38.89,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-4.32,\"car_xu100_pct\":-0.79,\"car_sector_pct\":-0.87,\"complete\":true},\"5\":{\"ret_pct\":-6.27,\"car_xu100_pct\":1.14,\"car_sector_pct\":0.27,\"complete\":true},\"20\":{\"ret_pct\":-2.05,\"car_xu100_pct\":2.49,\"car_sector_pct\":-6.71,\"complete\":true}}},{\"fiscal_period\":\"2026Q2\",\"period_end\":\"2026-06-30\",\"kap_disclosure_ts\":\"2026-08-12\",\"available_from\":\"2026-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":6.58,\"ebitda_margin_yoy_change_pct\":-4.39,\"ebitda_margin_change_vs_prev_report_pct\":3.68,\"net_debt_to_ebitda\":18.859,\"net_debt_to_ebitda_change_vs_prev_report\":-28.9942,\"revenue_growth_ytd_pct\":26.54,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-0.13,\"car_xu100_pct\":-0.57,\"car_sector_pct\":0.94,\"complete\":true},\"5\":{\"ret_pct\":-1.51,\"car_xu100_pct\":-3.54,\"car_sector_pct\":-0.71,\"complete\":true},\"20\":{\"ret_pct\":0.92,\"car_xu100_pct\":-1.09,\"car_sector_pct\":2.27,\"complete\":true}}}],\"expected_but_missing_quarters\":[\"2023Q4\",\"2024Q1\",\"2024Q2\",\"2024Q3\"],\"incomplete_windows\":[],\"improving_vs_not\":{\"improving\":{\"n\":0,\"mean_car_xu100_1d\":null,\"mean_car_sector_1d\":null,\"n_complete_1d\":0,\"mean_car_xu100_5d\":null,\"mean_car_sector_5d\":null,\"n_complete_5d\":0,\"mean_car_xu100_20d\":null,\"mean_car_sector_20d\":null,\"n_complete_20d\":0},\"not_improving\":{\"n\":7,\"mean_car_xu100_1d_pct\":-0.06,\"mean_car_sector_1d_pct\":0.04,\"n_complete_1d\":7,\"mean_car_xu100_5d_pct\":-1.13,\"mean_car_sector_5d_pct\":-0.1,\"n_complete_5d\":7,\"mean_car_xu100_20d_pct\":-0.78,\"mean_car_sector_20d_pct\":-1.41,\"n_complete_20d\":7}},\"warnings\":[\"PERIODS_MISSING_FROM_DATASET\",\"FEW_DISCLOSURES\"],\"sector_basket\":{\"tier\":\"sector\",\"peers\":[\"CLEBI\",\"TAVHL\",\"THYAO\"]}}\n[E4] check_data_quality(ticker=PGSUS, as_of=2026-09-10, analysis_id=33d181b8bfeb) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: FUNDAMENTAL_IMPROVEMENT_CANDIDATE izinli değil: son açıklanan bilanço iyileşme tanımını karşılamıyor; [E2] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi); [E3] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi); [E3] küçük örneklem uyarısı: FEW_DISCLOSURES\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "PGSUS'un son açıklanan bilançosundan sonra fiyat nasıl tepki verdi, şu an teknik göstergeler ne durumda?"
+        }
+      ],
+      "response": "{\"scenario\": \"fundamental_reaction\", \"calls\": [{\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"PGSUS\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"get_fundamental_metrics\", \"arguments\": {\"ticker\": \"PGSUS\", \"start\": \"2024-01-01\", \"end\": \"2026-09-10\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"PGSUS\", \"start\": \"2024-01-01\", \"end\": \"2026-09-10\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-28T14:51:54.975+00:00",
+      "finished_at": "2026-11-28T14:52:17.074+00:00",
+      "latency_s": 22.099,
+      "input_tokens": 1485,
+      "output_tokens": 152,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-fundamental) Senaryo 4: çeyreklik temel veri ve fiyat tepkisi: Bilanço, FAVÖK marjı, Net Borç/FAVÖK ve açıklama sonrası fiyat tepkisi sorularında araçlar: get_fundamental_metrics(ticker, start, end) ve calculate_fundamental_change(ticker, start, end). KAP açıklama tarihi esas alınır; 1/5/20 günlük getiri XU100'e ve sektör sepetine göre anormal getiri olarak verilir. 'İyi bilanço = fiyat artar' nedensellik iddiası kurulmaz.\n- (concept-indicators) Gösterge ve olay tanımları: Bollinger(20,2) alt bant dokunuşu: gün içi en düşük fiyat alt banda iner. RSI dibi: RSI(14) 35 veya altı. Yüksek hacim: hacim z-skoru eşiğin üstü. Supertrend düşüş yönü ve fiyatın Ichimoku bulutunun altında olması zayıf trend durumudur. Dönüş gücü: olaydan h gün sonraki kapanış getirisinin yönle çarpımı.\n- (rule-point-in-time) Point-in-time: KAP açıklama tarihi: Bilanço bilgisi çeyrek sonu tarihinden değil, KAP'ta kamuya açıklandığı tarihten itibaren kullanılır (açıklamadan sonraki ilk kapanış). Sinyal t kapanışında oluşur, işlem t+1'de yapılır; t anında t+1 bilgisi kullanılmaz.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: PGSUS'un son açıklanan bilançosundan sonra fiyat nasıl tepki verdi, şu an teknik göstergeler ne durumda?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=PGSUS, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] get_fundamental_metrics(ticker=PGSUS, start=2024-01-01, end=2026-09-10) -> {\"mode\":\"period\",\"available\":true,\"ticker\":\"PGSUS\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"n_reports\":7,\"reports\":[{\"fiscal_period\":\"2024Q4\",\"period_end\":\"2024-12-31\",\"kap_disclosure_ts\":\"2025-03-04\",\"available_from\":\"2025-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":29.36,\"ebitda_margin_yoy_change_pct\":-0.26,\"ebitda_margin_change_vs_prev_report\":null,\"net_debt_to_ebitda\":3.9614,\"net_debt_to_ebitda_change_vs_prev_report\":null,\"revenue_growth_ytd_pct\":58.54,\"improving\":false},{\"fiscal_period\":\"2025Q1\",\"period_end\":\"2025-03-31\",\"kap_disclosure_ts\":\"2025-05-08\",\"available_from\":\"2025-05-09\",\"is_bank\":false,\"ebitda_margin_pct\":-0.87,\"ebitda_margin_yoy_change_pct\":-9.16,\"ebitda_margin_change_vs_prev_report_pct\":-30.23,\"net_debt_to_ebitda\":-176.2145,\"net_debt_to_ebitda_change_vs_prev_report\":-180.1759,\"revenue_growth_ytd_pct\":35.63,\"improving\":false},{\"fiscal_period\":\"2025Q2\",\"period_end\":\"2025-06-30\",\"kap_disclosure_ts\":\"2025-08-12\",\"available_from\":\"2025-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":10.97,\"ebitda_margin_yoy_change_pct\":-10.69,\"ebitda_margin_change_vs_prev_report_pct\":11.84,\"net_debt_to_ebitda\":11.238,\"net_debt_to_ebitda_change_vs_prev_report\":187.4525,\"revenue_growth_ytd_pct\":41.05,\"improving\":false},{\"fiscal_period\":\"2025Q3\",\"period_end\":\"2025-09-30\",\"kap_disclosure_ts\":\"2025-11-07\",\"available_from\":\"2025-11-10\",\"is_bank\":false,\"ebitda_margin_pct\":21.09,\"ebitda_margin_yoy_change_pct\":-8.23,\"ebitda_margin_change_vs_prev_report_pct\":10.12,\"net_debt_to_ebitda\":5.2509,\"net_debt_to_ebitda_change_vs_prev_report\":-5.9871,\"revenue_growth_ytd_pct\":36.12,\"improving\":false},{\"fiscal_period\":\"2025Q4\",\"period_end\":\"2025-12-31\",\"kap_disclosure_ts\":\"2026-03-04\",\"available_from\":\"2026-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":19.93,\"ebitda_margin_yoy_change_pct\":-9.42,\"ebitda_margin_change_vs_prev_report_pct\":-1.15,\"net_debt_to_ebitda\":5.8047,\"net_debt_to_ebitda_change_vs_prev_report\":0.5538,\"revenue_growth_ytd_pct\":37.83,\"improving\":false},{\"fiscal_period\":\"2026Q1\",\"period_end\":\"2026-03-31\",\"kap_disclosure_ts\":\"2026-05-11\",\"available_from\":\"2026-05-12\",\"is_bank\":false,\"ebitda_margin_pct\":2.91,\"ebitda_margin_yoy_change_pct\":3.78,\"ebitda_margin_change_vs_prev_report_pct\":-17.03,\"net_debt_to_ebitda\":47.8532,\"net_debt_to_ebitda_change_vs_prev_report\":42.0485,\"revenue_growth_ytd_pct\":38.89,\"improving\":false},{\"fiscal_period\":\"2026Q2\",\"period_end\":\"2026-06-30\",\"kap_disclosure_ts\":\"2026-08-12\",\"available_from\":\"2026-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":6.58,\"ebitda_margin_yoy_change_pct\":-4.39,\"ebitda_margin_change_vs_prev_report_pct\":3.68,\"net_debt_to_ebitda\":18.859,\"net_debt_to_ebitda_change_vs_prev_report\":-28.9942,\"revenue_growth_ytd_pct\":26.54,\"improving\":false}],\"expected_but_missing_quarters\":[\"2023Q4\",\"2024Q1\",\"2024Q2\",\"2024Q3\"],\"warnings\":[\"PERIODS_MISSING_FROM_DATASET\"]}\n[E3] calculate_fundamental_change(ticker=PGSUS, start=2024-01-01, end=2026-09-10) -> {\"mode\":\"period\",\"available\":true,\"ticker\":\"PGSUS\",\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"n_reports\":7,\"reports\":[{\"fiscal_period\":\"2024Q4\",\"period_end\":\"2024-12-31\",\"kap_disclosure_ts\":\"2025-03-04\",\"available_from\":\"2025-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":29.36,\"ebitda_margin_yoy_change_pct\":-0.26,\"ebitda_margin_change_vs_prev_report\":null,\"net_debt_to_ebitda\":3.9614,\"net_debt_to_ebitda_change_vs_prev_report\":null,\"revenue_growth_ytd_pct\":58.54,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":9.53,\"car_xu100_pct\":3.86,\"car_sector_pct\":3.62,\"complete\":true},\"5\":{\"ret_pct\":8.54,\"car_xu100_pct\":1.65,\"car_sector_pct\":3.42,\"complete\":true},\"20\":{\"ret_pct\":1.19,\"car_xu100_pct\":6.43,\"car_sector_pct\":5.13,\"complete\":true}}},{\"fiscal_period\":\"2025Q1\",\"period_end\":\"2025-03-31\",\"kap_disclosure_ts\":\"2025-05-08\",\"available_from\":\"2025-05-09\",\"is_bank\":false,\"ebitda_margin_pct\":-0.87,\"ebitda_margin_yoy_change_pct\":-9.16,\"ebitda_margin_change_vs_prev_report_pct\":-30.23,\"net_debt_to_ebitda\":-176.2145,\"net_debt_to_ebitda_change_vs_prev_report\":-180.1759,\"revenue_growth_ytd_pct\":35.63,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":9.4,\"car_xu100_pct\":4.36,\"car_sector_pct\":-0.09,\"complete\":true},\"5\":{\"ret_pct\":7.79,\"car_xu100_pct\":3.59,\"car_sector_pct\":4.98,\"complete\":true},\"20\":{\"ret_pct\":13.7,\"car_xu100_pct\":9.32,\"car_sector_pct\":11.77,\"complete\":true}}},{\"fiscal_period\":\"2025Q2\",\"period_end\":\"2025-06-30\",\"kap_disclosure_ts\":\"2025-08-12\",\"available_from\":\"2025-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":10.97,\"ebitda_margin_yoy_change_pct\":-10.69,\"ebitda_margin_change_vs_prev_report_pct\":11.84,\"net_debt_to_ebitda\":11.238,\"net_debt_to_ebitda_change_vs_prev_report\":187.4525,\"revenue_growth_ytd_pct\":41.05,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-5.69,\"car_xu100_pct\":-4.5,\"car_sector_pct\":-2.71,\"complete\":true},\"5\":{\"ret_pct\":-3.45,\"car_xu100_pct\":-5.1,\"car_sector_pct\":-5.09,\"complete\":true},\"20\":{\"ret_pct\":-16.87,\"car_xu100_pct\":-13.51,\"car_sector_pct\":-9.48,\"complete\":true}}},{\"fiscal_period\":\"2025Q3\",\"period_end\":\"2025-09-30\",\"kap_disclosure_ts\":\"2025-11-07\",\"available_from\":\"2025-11-10\",\"is_bank\":false,\"ebitda_margin_pct\":21.09,\"ebitda_margin_yoy_change_pct\":-8.23,\"ebitda_margin_change_vs_prev_report_pct\":10.12,\"net_debt_to_ebitda\":5.2509,\"net_debt_to_ebitda_change_vs_prev_report\":-5.9871,\"revenue_growth_ytd_pct\":36.12,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-4.59,\"car_xu100_pct\":-1.4,\"car_sector_pct\":-1.88,\"complete\":true},\"5\":{\"ret_pct\":-3.55,\"car_xu100_pct\":-1.47,\"car_sector_pct\":-0.28,\"complete\":true},\"20\":{\"ret_pct\":-3.88,\"car_xu100_pct\":-6.3,\"car_sector_pct\":-5.14,\"complete\":true}}},{\"fiscal_period\":\"2025Q4\",\"period_end\":\"2025-12-31\",\"kap_disclosure_ts\":\"2026-03-04\",\"available_from\":\"2026-03-05\",\"is_bank\":false,\"ebitda_margin_pct\":19.93,\"ebitda_margin_yoy_change_pct\":-9.42,\"ebitda_margin_change_vs_prev_report_pct\":-1.15,\"net_debt_to_ebitda\":5.8047,\"net_debt_to_ebitda_change_vs_prev_report\":0.5538,\"revenue_growth_ytd_pct\":37.83,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-2.53,\"car_xu100_pct\":-1.37,\"car_sector_pct\":1.29,\"complete\":true},\"5\":{\"ret_pct\":-1.54,\"car_xu100_pct\":-4.19,\"car_sector_pct\":-3.28,\"complete\":true},\"20\":{\"ret_pct\":-2.86,\"car_xu100_pct\":-2.81,\"car_sector_pct\":-7.68,\"complete\":true}}},{\"fiscal_period\":\"2026Q1\",\"period_end\":\"2026-03-31\",\"kap_disclosure_ts\":\"2026-05-11\",\"available_from\":\"2026-05-12\",\"is_bank\":false,\"ebitda_margin_pct\":2.91,\"ebitda_margin_yoy_change_pct\":3.78,\"ebitda_margin_change_vs_prev_report_pct\":-17.03,\"net_debt_to_ebitda\":47.8532,\"net_debt_to_ebitda_change_vs_prev_report\":42.0485,\"revenue_growth_ytd_pct\":38.89,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-4.32,\"car_xu100_pct\":-0.79,\"car_sector_pct\":-0.87,\"complete\":true},\"5\":{\"ret_pct\":-6.27,\"car_xu100_pct\":1.14,\"car_sector_pct\":0.27,\"complete\":true},\"20\":{\"ret_pct\":-2.05,\"car_xu100_pct\":2.49,\"car_sector_pct\":-6.71,\"complete\":true}}},{\"fiscal_period\":\"2026Q2\",\"period_end\":\"2026-06-30\",\"kap_disclosure_ts\":\"2026-08-12\",\"available_from\":\"2026-08-13\",\"is_bank\":false,\"ebitda_margin_pct\":6.58,\"ebitda_margin_yoy_change_pct\":-4.39,\"ebitda_margin_change_vs_prev_report_pct\":3.68,\"net_debt_to_ebitda\":18.859,\"net_debt_to_ebitda_change_vs_prev_report\":-28.9942,\"revenue_growth_ytd_pct\":26.54,\"improving\":false,\"reaction\":{\"1\":{\"ret_pct\":-0.13,\"car_xu100_pct\":-0.57,\"car_sector_pct\":0.94,\"complete\":true},\"5\":{\"ret_pct\":-1.51,\"car_xu100_pct\":-3.54,\"car_sector_pct\":-0.71,\"complete\":true},\"20\":{\"ret_pct\":0.92,\"car_xu100_pct\":-1.09,\"car_sector_pct\":2.27,\"complete\":true}}}],\"expected_but_missing_quarters\":[\"2023Q4\",\"2024Q1\",\"2024Q2\",\"2024Q3\"],\"incomplete_windows\":[],\"improving_vs_not\":{\"improving\":{\"n\":0,\"mean_car_xu100_1d\":null,\"mean_car_sector_1d\":null,\"n_complete_1d\":0,\"mean_car_xu100_5d\":null,\"mean_car_sector_5d\":null,\"n_complete_5d\":0,\"mean_car_xu100_20d\":null,\"mean_car_sector_20d\":null,\"n_complete_20d\":0},\"not_improving\":{\"n\":7,\"mean_car_xu100_1d_pct\":-0.06,\"mean_car_sector_1d_pct\":0.04,\"n_complete_1d\":7,\"mean_car_xu100_5d_pct\":-1.13,\"mean_car_sector_5d_pct\":-0.1,\"n_complete_5d\":7,\"mean_car_xu100_20d_pct\":-0.78,\"mean_car_sector_20d_pct\":-1.41,\"n_complete_20d\":7}},\"warnings\":[\"PERIODS_MISSING_FROM_DATASET\",\"FEW_DISCLOSURES\"],\"sector_basket\":{\"tier\":\"sector\",\"peers\":[\"CLEBI\",\"TAVHL\",\"THYAO\"]}}\n[E4] check_data_quality(ticker=PGSUS, as_of=2026-09-10, analysis_id=33d181b8bfeb) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: FUNDAMENTAL_IMPROVEMENT_CANDIDATE izinli değil: son açıklanan bilanço iyileşme tanımını karşılamıyor; [E2] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi); [E3] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi); [E3] küçük örneklem uyarısı: FEW_DISCLOSURES\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E3] PGSUS için 2024-01-01 – 2026-09-10 döneminde 7 bilanço açıklaması var (gün 0 = KAP açıklamasından sonraki ilk kapanış). 2024Q4 (2025-03-05): FAVÖK marjı %29,36 (yıllık değişim -0,26 puan), Net Borç/FAVÖK 3,9614; 1g XU100'e göre %3,86, sektöre göre %3,62, 5g XU100'e göre %1,65, sektöre göre %3,42, 20g XU100'e göre %6,43, sektöre göre %5,13. 2025Q1 (2025-05-09): FAVÖK marjı %-0,87 (yıllık değişim -9,16 puan), Net Borç/FAVÖK -176,2145; 1g XU100'e göre %4,36, sektöre göre %-0,09, 5g XU100'e göre %3,59, sektöre göre %4,98, 20g XU100'e göre %9,32, sektöre göre %11,77. 2025Q2 (2025-08-13): FAVÖK marjı %10,97 (yıllık değişim -10,69 puan), Net Borç/FAVÖK 11,238; 1g XU100'e göre %-4,5, sektöre göre %-2,71, 5g XU100'e göre %-5,1, sektöre göre %-5,09, 20g XU100'e göre %-13,51, sektöre göre %-9,48. 2025Q3 (2025-11-10): FAVÖK marjı %21,09 (yıllık değişim -8,23 puan), Net Borç/FAVÖK 5,2509; 1g XU100'e göre %-1,4, sektöre göre %-1,88, 5g XU100'e göre %-1,47, sektöre göre %-0,28, 20g XU100'e göre %-6,3, sektöre göre %-5,14. 2025Q4 (2026-03-05): FAVÖK marjı %19,93 (yıllık değişim -9,42 puan), Net Borç/FAVÖK 5,8047; 1g XU100'e göre %-1,37, sektöre göre %1,29, 5g XU100'e göre %-4,19, sektöre göre %-3,28, 20g XU100'e göre %-2,81, sektöre göre %-7,68. 2026Q1 (2026-05-12): FAVÖK marjı %2,91 (yıllık değişim 3,78 puan), Net Borç/FAVÖK 47,8532; 1g XU100'e göre %-0,79, sektöre göre %-0,87, 5g XU100'e göre %1,14, sektöre göre %0,27, 20g XU100'e göre %2,49, sektöre göre %-6,71. 2026Q2 (2026-08-13): FAVÖK marjı %6,58 (yıllık değişim -4,39 puan), Net Borç/FAVÖK 18,859; 1g XU100'e göre %-0,57, sektöre göre %0,94, 5g XU100'e göre %-3,54, sektöre göre %-0,71, 20g XU100'e göre %-1,09, sektöre göre %2,27. İyileşen 0 çeyrekte ortalama 20 günlük XU100'e göre anormal getiri yok, iyileşmeyen 7 çeyrekte %-0,78. Örneklem çok küçük; bu bir ilişkidir, 'iyi bilanço = fiyat artar' nedenselliği kurulamaz. Dönem içinde açıklanmış ancak veri setinde olmayan çeyrekler (TMS 29 öncesi): 2023Q4, 2024Q1, 2024Q2, 2024Q3. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-28T14:52:18.526+00:00",
+      "finished_at": "2026-11-28T14:54:42.448+00:00",
+      "latency_s": 143.922,
+      "input_tokens": 4606,
+      "output_tokens": 1255,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "scenario-fundamental",
+          "title": "Senaryo 4: çeyreklik temel veri ve fiyat tepkisi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 11.5404
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 8.1472
+        },
+        {
+          "id": "rule-point-in-time",
+          "title": "Point-in-time: KAP açıklama tarihi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 7.9598
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-fundamental",
+          "title": "Senaryo 4: çeyreklik temel veri ve fiyat tepkisi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 11.5404
+        },
+        {
+          "id": "concept-indicators",
+          "title": "Gösterge ve olay tanımları",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 8.1472
+        },
+        {
+          "id": "rule-point-in-time",
+          "title": "Point-in-time: KAP açıklama tarihi",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 7.9598
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "fundamental_reaction",
+    "calls": [
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "PGSUS",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "get_fundamental_metrics",
+        "arguments": {
+          "ticker": "PGSUS",
+          "start": "2024-01-01",
+          "end": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "PGSUS",
+          "start": "2024-01-01",
+          "end": "2026-09-10"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "PGSUS",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-28T14:52:18.463+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:52:18.464+00:00",
+      "duration_s": 0.001
+    },
+    {
+      "name": "get_fundamental_metrics",
+      "arguments": {
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:52:18.464+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "available": true,
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "n_reports": 7,
+        "reports": [
+          {
+            "fiscal_period": "2024Q4",
+            "period_end": "2024-12-31",
+            "kap_disclosure_ts": "2025-03-04",
+            "available_from": "2025-03-05",
+            "is_bank": false,
+            "ebitda_margin": 0.293585,
+            "ebitda_margin_yoy_change": -0.002602,
+            "ebitda_margin_change_vs_prev_report": null,
+            "net_debt_to_ebitda": 3.961355,
+            "net_debt_to_ebitda_change_vs_prev_report": null,
+            "revenue_growth_ytd": 0.585426,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q1",
+            "period_end": "2025-03-31",
+            "kap_disclosure_ts": "2025-05-08",
+            "available_from": "2025-05-09",
+            "is_bank": false,
+            "ebitda_margin": -0.008727,
+            "ebitda_margin_yoy_change": -0.091634,
+            "ebitda_margin_change_vs_prev_report": -0.302312,
+            "net_debt_to_ebitda": -176.214521,
+            "net_debt_to_ebitda_change_vs_prev_report": -180.175876,
+            "revenue_growth_ytd": 0.356325,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q2",
+            "period_end": "2025-06-30",
+            "kap_disclosure_ts": "2025-08-12",
+            "available_from": "2025-08-13",
+            "is_bank": false,
+            "ebitda_margin": 0.1097,
+            "ebitda_margin_yoy_change": -0.106915,
+            "ebitda_margin_change_vs_prev_report": 0.118427,
+            "net_debt_to_ebitda": 11.237963,
+            "net_debt_to_ebitda_change_vs_prev_report": 187.452484,
+            "revenue_growth_ytd": 0.410544,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q3",
+            "period_end": "2025-09-30",
+            "kap_disclosure_ts": "2025-11-07",
+            "available_from": "2025-11-10",
+            "is_bank": false,
+            "ebitda_margin": 0.210857,
+            "ebitda_margin_yoy_change": -0.082342,
+            "ebitda_margin_change_vs_prev_report": 0.101157,
+            "net_debt_to_ebitda": 5.250905,
+            "net_debt_to_ebitda_change_vs_prev_report": -5.987058,
+            "revenue_growth_ytd": 0.361214,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q4",
+            "period_end": "2025-12-31",
+            "kap_disclosure_ts": "2026-03-04",
+            "available_from": "2026-03-05",
+            "is_bank": false,
+            "ebitda_margin": 0.199336,
+            "ebitda_margin_yoy_change": -0.094249,
+            "ebitda_margin_change_vs_prev_report": -0.011521,
+            "net_debt_to_ebitda": 5.804708,
+            "net_debt_to_ebitda_change_vs_prev_report": 0.553804,
+            "revenue_growth_ytd": 0.378323,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2026Q1",
+            "period_end": "2026-03-31",
+            "kap_disclosure_ts": "2026-05-11",
+            "available_from": "2026-05-12",
+            "is_bank": false,
+            "ebitda_margin": 0.029065,
+            "ebitda_margin_yoy_change": 0.037791,
+            "ebitda_margin_change_vs_prev_report": -0.170272,
+            "net_debt_to_ebitda": 47.853246,
+            "net_debt_to_ebitda_change_vs_prev_report": 42.048538,
+            "revenue_growth_ytd": 0.388897,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2026Q2",
+            "period_end": "2026-06-30",
+            "kap_disclosure_ts": "2026-08-12",
+            "available_from": "2026-08-13",
+            "is_bank": false,
+            "ebitda_margin": 0.065821,
+            "ebitda_margin_yoy_change": -0.043879,
+            "ebitda_margin_change_vs_prev_report": 0.036757,
+            "net_debt_to_ebitda": 18.85905,
+            "net_debt_to_ebitda_change_vs_prev_report": -28.994196,
+            "revenue_growth_ytd": 0.265358,
+            "improving": false
+          }
+        ],
+        "improvement_definition": "EBITDA margin above the same period of the previous year and net debt/EBITDA not higher than in the previous report",
+        "dataset_periods": [
+          "2024Q4",
+          "2025Q1",
+          "2025Q2",
+          "2025Q3",
+          "2025Q4",
+          "2026Q1",
+          "2026Q2"
+        ],
+        "expected_but_missing_quarters": [
+          "2023Q4",
+          "2024Q1",
+          "2024Q2",
+          "2024Q3"
+        ],
+        "coverage_note": "statements are entered for the TMS 29 consistent window (2024Q4 onward); earlier disclosures are not in the dataset",
+        "warnings": [
+          "PERIODS_MISSING_FROM_DATASET"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:52:18.477+00:00",
+      "duration_s": 0.0131
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:52:18.477+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "available": true,
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "n_reports": 7,
+        "reports": [
+          {
+            "fiscal_period": "2024Q4",
+            "period_end": "2024-12-31",
+            "kap_disclosure_ts": "2025-03-04",
+            "available_from": "2025-03-05",
+            "is_bank": false,
+            "ebitda_margin": 0.293585,
+            "ebitda_margin_yoy_change": -0.002602,
+            "ebitda_margin_change_vs_prev_report": null,
+            "net_debt_to_ebitda": 3.961355,
+            "net_debt_to_ebitda_change_vs_prev_report": null,
+            "revenue_growth_ytd": 0.585426,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": 0.095333,
+                "car_xu100": 0.038644,
+                "car_sector": 0.036231,
+                "complete": true
+              },
+              "5": {
+                "ret": 0.085402,
+                "car_xu100": 0.016469,
+                "car_sector": 0.034181,
+                "complete": true
+              },
+              "20": {
+                "ret": 0.011917,
+                "car_xu100": 0.064271,
+                "car_sector": 0.051318,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q1",
+            "period_end": "2025-03-31",
+            "kap_disclosure_ts": "2025-05-08",
+            "available_from": "2025-05-09",
+            "is_bank": false,
+            "ebitda_margin": -0.008727,
+            "ebitda_margin_yoy_change": -0.091634,
+            "ebitda_margin_change_vs_prev_report": -0.302312,
+            "net_debt_to_ebitda": -176.214521,
+            "net_debt_to_ebitda_change_vs_prev_report": -180.175876,
+            "revenue_growth_ytd": 0.356325,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": 0.094019,
+                "car_xu100": 0.043594,
+                "car_sector": -0.000855,
+                "complete": true
+              },
+              "5": {
+                "ret": 0.077883,
+                "car_xu100": 0.03594,
+                "car_sector": 0.049813,
+                "complete": true
+              },
+              "20": {
+                "ret": 0.137048,
+                "car_xu100": 0.093198,
+                "car_sector": 0.11775,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q2",
+            "period_end": "2025-06-30",
+            "kap_disclosure_ts": "2025-08-12",
+            "available_from": "2025-08-13",
+            "is_bank": false,
+            "ebitda_margin": 0.1097,
+            "ebitda_margin_yoy_change": -0.106915,
+            "ebitda_margin_change_vs_prev_report": 0.118427,
+            "net_debt_to_ebitda": 11.237963,
+            "net_debt_to_ebitda_change_vs_prev_report": 187.452484,
+            "revenue_growth_ytd": 0.410544,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": -0.056903,
+                "car_xu100": -0.045045,
+                "car_sector": -0.027104,
+                "complete": true
+              },
+              "5": {
+                "ret": -0.034515,
+                "car_xu100": -0.050965,
+                "car_sector": -0.050908,
+                "complete": true
+              },
+              "20": {
+                "ret": -0.168657,
+                "car_xu100": -0.13505,
+                "car_sector": -0.09479,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q3",
+            "period_end": "2025-09-30",
+            "kap_disclosure_ts": "2025-11-07",
+            "available_from": "2025-11-10",
+            "is_bank": false,
+            "ebitda_margin": 0.210857,
+            "ebitda_margin_yoy_change": -0.082342,
+            "ebitda_margin_change_vs_prev_report": 0.101157,
+            "net_debt_to_ebitda": 5.250905,
+            "net_debt_to_ebitda_change_vs_prev_report": -5.987058,
+            "revenue_growth_ytd": 0.361214,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": -0.045863,
+                "car_xu100": -0.014008,
+                "car_sector": -0.018836,
+                "complete": true
+              },
+              "5": {
+                "ret": -0.035461,
+                "car_xu100": -0.014737,
+                "car_sector": -0.002842,
+                "complete": true
+              },
+              "20": {
+                "ret": -0.038771,
+                "car_xu100": -0.063028,
+                "car_sector": -0.051397,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q4",
+            "period_end": "2025-12-31",
+            "kap_disclosure_ts": "2026-03-04",
+            "available_from": "2026-03-05",
+            "is_bank": false,
+            "ebitda_margin": 0.199336,
+            "ebitda_margin_yoy_change": -0.094249,
+            "ebitda_margin_change_vs_prev_report": -0.011521,
+            "net_debt_to_ebitda": 5.804708,
+            "net_debt_to_ebitda_change_vs_prev_report": 0.553804,
+            "revenue_growth_ytd": 0.378323,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": -0.025303,
+                "car_xu100": -0.013683,
+                "car_sector": 0.012925,
+                "complete": true
+              },
+              "5": {
+                "ret": -0.015402,
+                "car_xu100": -0.041894,
+                "car_sector": -0.032778,
+                "complete": true
+              },
+              "20": {
+                "ret": -0.028603,
+                "car_xu100": -0.028077,
+                "car_sector": -0.076845,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2026Q1",
+            "period_end": "2026-03-31",
+            "kap_disclosure_ts": "2026-05-11",
+            "available_from": "2026-05-12",
+            "is_bank": false,
+            "ebitda_margin": 0.029065,
+            "ebitda_margin_yoy_change": 0.037791,
+            "ebitda_margin_change_vs_prev_report": -0.170272,
+            "net_debt_to_ebitda": 47.853246,
+            "net_debt_to_ebitda_change_vs_prev_report": 42.048538,
+            "revenue_growth_ytd": 0.388897,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": -0.043243,
+                "car_xu100": -0.007891,
+                "car_sector": -0.008684,
+                "complete": true
+              },
+              "5": {
+                "ret": -0.062703,
+                "car_xu100": 0.011404,
+                "car_sector": 0.002709,
+                "complete": true
+              },
+              "20": {
+                "ret": -0.020541,
+                "car_xu100": 0.024862,
+                "car_sector": -0.067136,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2026Q2",
+            "period_end": "2026-06-30",
+            "kap_disclosure_ts": "2026-08-12",
+            "available_from": "2026-08-13",
+            "is_bank": false,
+            "ebitda_margin": 0.065821,
+            "ebitda_margin_yoy_change": -0.043879,
+            "ebitda_margin_change_vs_prev_report": 0.036757,
+            "net_debt_to_ebitda": 18.85905,
+            "net_debt_to_ebitda_change_vs_prev_report": -28.994196,
+            "revenue_growth_ytd": 0.265358,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret": -0.001317,
+                "car_xu100": -0.005725,
+                "car_sector": 0.009436,
+                "complete": true
+              },
+              "5": {
+                "ret": -0.015141,
+                "car_xu100": -0.035439,
+                "car_sector": -0.007077,
+                "complete": true
+              },
+              "20": {
+                "ret": 0.009217,
+                "car_xu100": -0.010897,
+                "car_sector": 0.022658,
+                "complete": true
+              }
+            }
+          }
+        ],
+        "improvement_definition": "EBITDA margin above the same period of the previous year and net debt/EBITDA not higher than in the previous report",
+        "dataset_periods": [
+          "2024Q4",
+          "2025Q1",
+          "2025Q2",
+          "2025Q3",
+          "2025Q4",
+          "2026Q1",
+          "2026Q2"
+        ],
+        "expected_but_missing_quarters": [
+          "2023Q4",
+          "2024Q1",
+          "2024Q2",
+          "2024Q3"
+        ],
+        "coverage_note": "statements are entered for the TMS 29 consistent window (2024Q4 onward); earlier disclosures are not in the dataset",
+        "incomplete_windows": [],
+        "improving_vs_not": {
+          "improving": {
+            "n": 0,
+            "mean_car_xu100_1d": null,
+            "mean_car_sector_1d": null,
+            "n_complete_1d": 0,
+            "mean_car_xu100_5d": null,
+            "mean_car_sector_5d": null,
+            "n_complete_5d": 0,
+            "mean_car_xu100_20d": null,
+            "mean_car_sector_20d": null,
+            "n_complete_20d": 0
+          },
+          "not_improving": {
+            "n": 7,
+            "mean_car_xu100_1d": -0.000587,
+            "mean_car_sector_1d": 0.000445,
+            "n_complete_1d": 7,
+            "mean_car_xu100_5d": -0.011317,
+            "mean_car_sector_5d": -0.000986,
+            "n_complete_5d": 7,
+            "mean_car_xu100_20d": -0.007817,
+            "mean_car_sector_20d": -0.014063,
+            "n_complete_20d": 7
+          }
+        },
+        "causality_note": "association over a handful of disclosures; not evidence that better statements cause price rises",
+        "warnings": [
+          "PERIODS_MISSING_FROM_DATASET",
+          "FEW_DISCLOSURES"
+        ],
+        "sector_basket": {
+          "tier": "sector",
+          "peers": [
+            "CLEBI",
+            "TAVHL",
+            "THYAO"
+          ]
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:52:18.524+00:00",
+      "duration_s": 0.047
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "PGSUS",
+        "as_of": "2026-09-10",
+        "analysis_id": "33d181b8bfeb"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-28T14:52:18.524+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:52:18.525+00:00",
+      "duration_s": 0.0006
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "PGSUS",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "get_fundamental_metrics",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "available": true,
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "n_reports": 7,
+        "reports": [
+          {
+            "fiscal_period": "2024Q4",
+            "period_end": "2024-12-31",
+            "kap_disclosure_ts": "2025-03-04",
+            "available_from": "2025-03-05",
+            "is_bank": false,
+            "ebitda_margin_pct": 29.36,
+            "ebitda_margin_yoy_change_pct": -0.26,
+            "ebitda_margin_change_vs_prev_report": null,
+            "net_debt_to_ebitda": 3.9614,
+            "net_debt_to_ebitda_change_vs_prev_report": null,
+            "revenue_growth_ytd_pct": 58.54,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q1",
+            "period_end": "2025-03-31",
+            "kap_disclosure_ts": "2025-05-08",
+            "available_from": "2025-05-09",
+            "is_bank": false,
+            "ebitda_margin_pct": -0.87,
+            "ebitda_margin_yoy_change_pct": -9.16,
+            "ebitda_margin_change_vs_prev_report_pct": -30.23,
+            "net_debt_to_ebitda": -176.2145,
+            "net_debt_to_ebitda_change_vs_prev_report": -180.1759,
+            "revenue_growth_ytd_pct": 35.63,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q2",
+            "period_end": "2025-06-30",
+            "kap_disclosure_ts": "2025-08-12",
+            "available_from": "2025-08-13",
+            "is_bank": false,
+            "ebitda_margin_pct": 10.97,
+            "ebitda_margin_yoy_change_pct": -10.69,
+            "ebitda_margin_change_vs_prev_report_pct": 11.84,
+            "net_debt_to_ebitda": 11.238,
+            "net_debt_to_ebitda_change_vs_prev_report": 187.4525,
+            "revenue_growth_ytd_pct": 41.05,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q3",
+            "period_end": "2025-09-30",
+            "kap_disclosure_ts": "2025-11-07",
+            "available_from": "2025-11-10",
+            "is_bank": false,
+            "ebitda_margin_pct": 21.09,
+            "ebitda_margin_yoy_change_pct": -8.23,
+            "ebitda_margin_change_vs_prev_report_pct": 10.12,
+            "net_debt_to_ebitda": 5.2509,
+            "net_debt_to_ebitda_change_vs_prev_report": -5.9871,
+            "revenue_growth_ytd_pct": 36.12,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2025Q4",
+            "period_end": "2025-12-31",
+            "kap_disclosure_ts": "2026-03-04",
+            "available_from": "2026-03-05",
+            "is_bank": false,
+            "ebitda_margin_pct": 19.93,
+            "ebitda_margin_yoy_change_pct": -9.42,
+            "ebitda_margin_change_vs_prev_report_pct": -1.15,
+            "net_debt_to_ebitda": 5.8047,
+            "net_debt_to_ebitda_change_vs_prev_report": 0.5538,
+            "revenue_growth_ytd_pct": 37.83,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2026Q1",
+            "period_end": "2026-03-31",
+            "kap_disclosure_ts": "2026-05-11",
+            "available_from": "2026-05-12",
+            "is_bank": false,
+            "ebitda_margin_pct": 2.91,
+            "ebitda_margin_yoy_change_pct": 3.78,
+            "ebitda_margin_change_vs_prev_report_pct": -17.03,
+            "net_debt_to_ebitda": 47.8532,
+            "net_debt_to_ebitda_change_vs_prev_report": 42.0485,
+            "revenue_growth_ytd_pct": 38.89,
+            "improving": false
+          },
+          {
+            "fiscal_period": "2026Q2",
+            "period_end": "2026-06-30",
+            "kap_disclosure_ts": "2026-08-12",
+            "available_from": "2026-08-13",
+            "is_bank": false,
+            "ebitda_margin_pct": 6.58,
+            "ebitda_margin_yoy_change_pct": -4.39,
+            "ebitda_margin_change_vs_prev_report_pct": 3.68,
+            "net_debt_to_ebitda": 18.859,
+            "net_debt_to_ebitda_change_vs_prev_report": -28.9942,
+            "revenue_growth_ytd_pct": 26.54,
+            "improving": false
+          }
+        ],
+        "expected_but_missing_quarters": [
+          "2023Q4",
+          "2024Q1",
+          "2024Q2",
+          "2024Q3"
+        ],
+        "warnings": [
+          "PERIODS_MISSING_FROM_DATASET"
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "available": true,
+        "ticker": "PGSUS",
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "n_reports": 7,
+        "reports": [
+          {
+            "fiscal_period": "2024Q4",
+            "period_end": "2024-12-31",
+            "kap_disclosure_ts": "2025-03-04",
+            "available_from": "2025-03-05",
+            "is_bank": false,
+            "ebitda_margin_pct": 29.36,
+            "ebitda_margin_yoy_change_pct": -0.26,
+            "ebitda_margin_change_vs_prev_report": null,
+            "net_debt_to_ebitda": 3.9614,
+            "net_debt_to_ebitda_change_vs_prev_report": null,
+            "revenue_growth_ytd_pct": 58.54,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": 9.53,
+                "car_xu100_pct": 3.86,
+                "car_sector_pct": 3.62,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": 8.54,
+                "car_xu100_pct": 1.65,
+                "car_sector_pct": 3.42,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": 1.19,
+                "car_xu100_pct": 6.43,
+                "car_sector_pct": 5.13,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q1",
+            "period_end": "2025-03-31",
+            "kap_disclosure_ts": "2025-05-08",
+            "available_from": "2025-05-09",
+            "is_bank": false,
+            "ebitda_margin_pct": -0.87,
+            "ebitda_margin_yoy_change_pct": -9.16,
+            "ebitda_margin_change_vs_prev_report_pct": -30.23,
+            "net_debt_to_ebitda": -176.2145,
+            "net_debt_to_ebitda_change_vs_prev_report": -180.1759,
+            "revenue_growth_ytd_pct": 35.63,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": 9.4,
+                "car_xu100_pct": 4.36,
+                "car_sector_pct": -0.09,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": 7.79,
+                "car_xu100_pct": 3.59,
+                "car_sector_pct": 4.98,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": 13.7,
+                "car_xu100_pct": 9.32,
+                "car_sector_pct": 11.77,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q2",
+            "period_end": "2025-06-30",
+            "kap_disclosure_ts": "2025-08-12",
+            "available_from": "2025-08-13",
+            "is_bank": false,
+            "ebitda_margin_pct": 10.97,
+            "ebitda_margin_yoy_change_pct": -10.69,
+            "ebitda_margin_change_vs_prev_report_pct": 11.84,
+            "net_debt_to_ebitda": 11.238,
+            "net_debt_to_ebitda_change_vs_prev_report": 187.4525,
+            "revenue_growth_ytd_pct": 41.05,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": -5.69,
+                "car_xu100_pct": -4.5,
+                "car_sector_pct": -2.71,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": -3.45,
+                "car_xu100_pct": -5.1,
+                "car_sector_pct": -5.09,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": -16.87,
+                "car_xu100_pct": -13.51,
+                "car_sector_pct": -9.48,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q3",
+            "period_end": "2025-09-30",
+            "kap_disclosure_ts": "2025-11-07",
+            "available_from": "2025-11-10",
+            "is_bank": false,
+            "ebitda_margin_pct": 21.09,
+            "ebitda_margin_yoy_change_pct": -8.23,
+            "ebitda_margin_change_vs_prev_report_pct": 10.12,
+            "net_debt_to_ebitda": 5.2509,
+            "net_debt_to_ebitda_change_vs_prev_report": -5.9871,
+            "revenue_growth_ytd_pct": 36.12,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": -4.59,
+                "car_xu100_pct": -1.4,
+                "car_sector_pct": -1.88,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": -3.55,
+                "car_xu100_pct": -1.47,
+                "car_sector_pct": -0.28,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": -3.88,
+                "car_xu100_pct": -6.3,
+                "car_sector_pct": -5.14,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2025Q4",
+            "period_end": "2025-12-31",
+            "kap_disclosure_ts": "2026-03-04",
+            "available_from": "2026-03-05",
+            "is_bank": false,
+            "ebitda_margin_pct": 19.93,
+            "ebitda_margin_yoy_change_pct": -9.42,
+            "ebitda_margin_change_vs_prev_report_pct": -1.15,
+            "net_debt_to_ebitda": 5.8047,
+            "net_debt_to_ebitda_change_vs_prev_report": 0.5538,
+            "revenue_growth_ytd_pct": 37.83,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": -2.53,
+                "car_xu100_pct": -1.37,
+                "car_sector_pct": 1.29,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": -1.54,
+                "car_xu100_pct": -4.19,
+                "car_sector_pct": -3.28,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": -2.86,
+                "car_xu100_pct": -2.81,
+                "car_sector_pct": -7.68,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2026Q1",
+            "period_end": "2026-03-31",
+            "kap_disclosure_ts": "2026-05-11",
+            "available_from": "2026-05-12",
+            "is_bank": false,
+            "ebitda_margin_pct": 2.91,
+            "ebitda_margin_yoy_change_pct": 3.78,
+            "ebitda_margin_change_vs_prev_report_pct": -17.03,
+            "net_debt_to_ebitda": 47.8532,
+            "net_debt_to_ebitda_change_vs_prev_report": 42.0485,
+            "revenue_growth_ytd_pct": 38.89,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": -4.32,
+                "car_xu100_pct": -0.79,
+                "car_sector_pct": -0.87,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": -6.27,
+                "car_xu100_pct": 1.14,
+                "car_sector_pct": 0.27,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": -2.05,
+                "car_xu100_pct": 2.49,
+                "car_sector_pct": -6.71,
+                "complete": true
+              }
+            }
+          },
+          {
+            "fiscal_period": "2026Q2",
+            "period_end": "2026-06-30",
+            "kap_disclosure_ts": "2026-08-12",
+            "available_from": "2026-08-13",
+            "is_bank": false,
+            "ebitda_margin_pct": 6.58,
+            "ebitda_margin_yoy_change_pct": -4.39,
+            "ebitda_margin_change_vs_prev_report_pct": 3.68,
+            "net_debt_to_ebitda": 18.859,
+            "net_debt_to_ebitda_change_vs_prev_report": -28.9942,
+            "revenue_growth_ytd_pct": 26.54,
+            "improving": false,
+            "reaction": {
+              "1": {
+                "ret_pct": -0.13,
+                "car_xu100_pct": -0.57,
+                "car_sector_pct": 0.94,
+                "complete": true
+              },
+              "5": {
+                "ret_pct": -1.51,
+                "car_xu100_pct": -3.54,
+                "car_sector_pct": -0.71,
+                "complete": true
+              },
+              "20": {
+                "ret_pct": 0.92,
+                "car_xu100_pct": -1.09,
+                "car_sector_pct": 2.27,
+                "complete": true
+              }
+            }
+          }
+        ],
+        "expected_but_missing_quarters": [
+          "2023Q4",
+          "2024Q1",
+          "2024Q2",
+          "2024Q3"
+        ],
+        "incomplete_windows": [],
+        "improving_vs_not": {
+          "improving": {
+            "n": 0,
+            "mean_car_xu100_1d": null,
+            "mean_car_sector_1d": null,
+            "n_complete_1d": 0,
+            "mean_car_xu100_5d": null,
+            "mean_car_sector_5d": null,
+            "n_complete_5d": 0,
+            "mean_car_xu100_20d": null,
+            "mean_car_sector_20d": null,
+            "n_complete_20d": 0
+          },
+          "not_improving": {
+            "n": 7,
+            "mean_car_xu100_1d_pct": -0.06,
+            "mean_car_sector_1d_pct": 0.04,
+            "n_complete_1d": 7,
+            "mean_car_xu100_5d_pct": -1.13,
+            "mean_car_sector_5d_pct": -0.1,
+            "n_complete_5d": 7,
+            "mean_car_xu100_20d_pct": -0.78,
+            "mean_car_sector_20d_pct": -1.41,
+            "n_complete_20d": 7
+          }
+        },
+        "warnings": [
+          "PERIODS_MISSING_FROM_DATASET",
+          "FEW_DISCLOSURES"
+        ],
+        "sector_basket": {
+          "tier": "sector",
+          "peers": [
+            "CLEBI",
+            "TAVHL",
+            "THYAO"
+          ]
+        }
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "PGSUS",
+        "as_of": "2026-09-10",
+        "analysis_id": "33d181b8bfeb"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "FUNDAMENTAL_IMPROVEMENT_CANDIDATE izinli değil: son açıklanan bilanço iyileşme tanımını karşılamıyor",
+    "[E2] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi)",
+    "[E3] istenen dönemde açıklanmış ancak veri setinde olmayan çeyrekler var (TMS 29 öncesi)",
+    "[E3] küçük örneklem uyarısı: FEW_DISCLOSURES"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E3] PGSUS için 2024-01-01 – 2026-09-10 döneminde 7 bilanço açıklaması var (gün 0 = KAP açıklamasından sonraki ilk kapanış). 2024Q4 (2025-03-05): FAVÖK marjı %29,36 (yıllık değişim -0,26 puan), Net Borç/FAVÖK 3,9614; 1g XU100'e göre %3,86, sektöre göre %3,62, 5g XU100'e göre %1,65, sektöre göre %3,42, 20g XU100'e göre %6,43, sektöre göre %5,13. 2025Q1 (2025-05-09): FAVÖK marjı %-0,87 (yıllık değişim -9,16 puan), Net Borç/FAVÖK -176,2145; 1g XU100'e göre %4,36, sektöre göre %-0,09, 5g XU100'e göre %3,59, sektöre göre %4,98, 20g XU100'e göre %9,32, sektöre göre %11,77. 2025Q2 (2025-08-13): FAVÖK marjı %10,97 (yıllık değişim -10,69 puan), Net Borç/FAVÖK 11,238; 1g XU100'e göre %-4,5, sektöre göre %-2,71, 5g XU100'e göre %-5,1, sektöre göre %-5,09, 20g XU100'e göre %-13,51, sektöre göre %-9,48. 2025Q3 (2025-11-10): FAVÖK marjı %21,09 (yıllık değişim -8,23 puan), Net Borç/FAVÖK 5,2509; 1g XU100'e göre %-1,4, sektöre göre %-1,88, 5g XU100'e göre %-1,47, sektöre göre %-0,28, 20g XU100'e göre %-6,3, sektöre göre %-5,14. 2025Q4 (2026-03-05): FAVÖK marjı %19,93 (yıllık değişim -9,42 puan), Net Borç/FAVÖK 5,8047; 1g XU100'e göre %-1,37, sektöre göre %1,29, 5g XU100'e göre %-4,19, sektöre göre %-3,28, 20g XU100'e göre %-2,81, sektöre göre %-7,68. 2026Q1 (2026-05-12): FAVÖK marjı %2,91 (yıllık değişim 3,78 puan), Net Borç/FAVÖK 47,8532; 1g XU100'e göre %-0,79, sektöre göre %-0,87, 5g XU100'e göre %1,14, sektöre göre %0,27, 20g XU100'e göre %2,49, sektöre göre %-6,71. 2026Q2 (2026-08-13): FAVÖK marjı %6,58 (yıllık değişim -4,39 puan), Net Borç/FAVÖK 18,859; 1g XU100'e göre %-0,57, sektöre göre %0,94, 5g XU100'e göre %-3,54, sektöre göre %-0,71, 20g XU100'e göre %-1,09, sektöre göre %2,27. İyileşen 0 çeyrekte ortalama 20 günlük XU100'e göre anormal getiri yok, iyileşmeyen 7 çeyrekte %-0,78. Örneklem çok küçük; bu bir ilişkidir, 'iyi bilanço = fiyat artar' nedenselliği kurulamaz. Dönem içinde açıklanmış ancak veri setinde olmayan çeyrekler (TMS 29 öncesi): 2023Q4, 2024Q1, 2024Q2, 2024Q3. Veri kalitesi kontrolleri geçti [E1].\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 70,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E3"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-28T14:51:54.975+00:00",
+    "finished_at": "2026-11-28T14:54:42.594+00:00"
+  }
+}

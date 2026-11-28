@@ -1,0 +1,2787 @@
+{
+  "trace_version": "trace-v1",
+  "trace_id": "1c7a079abdb1",
+  "scenario": "R1",
+  "question": "Bankalar son bir ayda nasıl gitti? AKBNK, GARAN, YKBNK ve ISCTR içinde geride kalan var mı, bu tür geri kalmalar genelde kapanıyor mu?",
+  "analysis_date": "2026-09-10",
+  "model": {
+    "name": "bist-qa",
+    "backend": "llama.cpp (llama-server)",
+    "base_model": "Qwen/Qwen2.5-7B-Instruct",
+    "base_revision": "main",
+    "base_source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "adapter_path": "finetune/adapter/adapter_model.safetensors",
+    "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "adapter_gguf_sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+    "fine_tuned": true,
+    "runtime": {
+      "model": "bist-qa",
+      "backend": "llama.cpp (llama-server)",
+      "host": "http://127.0.0.1:8081",
+      "lora_scale": 1.0,
+      "base_gguf": "/Users/berat/.ollama/models/blobs/sha256-2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+      "build": "b12774-171527522",
+      "lora_adapters": [
+        "/Users/berat/Repos/econ-term-project/finetune/adapter/adapter.gguf"
+      ]
+    }
+  },
+  "generation": {
+    "temperature": 0.0,
+    "seed": 481,
+    "decoding": "greedy (temperature 0, top_k 1)",
+    "response_cache": false
+  },
+  "versions": {
+    "prompt": "qa-v1",
+    "knowledge_base": "kb-v1",
+    "code": "94b840d"
+  },
+  "system_prompts": [
+    {
+      "purpose": "plan_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (sector-banking) Sektör: banka: banka, bankacılık, bankalar (Banking). Çalışma evreni: AKBNK. Yalnız medyan için fiyat peer'ları: GARAN, ISCTR, YKBNK, VAKBN, HALKB. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-no-advice) Yatırım tavsiyesi ve hedef fiyat yasağı: Model yatırım tavsiyesi, al/sat önerisi veya hedef fiyat vermez; 'kesin yükselir' gibi iddiaları doğrulanmış kabul etmez. Bu tür sorularda ilgili tarihsel ilişki araçla (ör. get_macro_context start/end/ticker) getirilir, iddianın doğrulanıp doğrulanmadığı söylenir ve yalnız WATCH veya INVESTIGATE gibi bir durum verilir.\n"
+    },
+    {
+      "purpose": "answer_1",
+      "text": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-no-advice) Yatırım tavsiyesi ve hedef fiyat yasağı: Model yatırım tavsiyesi, al/sat önerisi veya hedef fiyat vermez; 'kesin yükselir' gibi iddiaları doğrulanmış kabul etmez. Bu tür sorularda ilgili tarihsel ilişki araçla (ör. get_macro_context start/end/ticker) getirilir, iddianın doğrulanıp doğrulanmadığı söylenir ve yalnız WATCH veya INVESTIGATE gibi bir durum verilir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n"
+    }
+  ],
+  "user_prompts": [
+    {
+      "purpose": "plan_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Bankalar son bir ayda nasıl gitti? AKBNK, GARAN, YKBNK ve ISCTR içinde geride kalan var mı, bu tür geri kalmalar genelde kapanıyor mu?"
+        }
+      ]
+    },
+    {
+      "purpose": "answer_1",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: Bankalar son bir ayda nasıl gitti? AKBNK, GARAN, YKBNK ve ISCTR içinde geride kalan var mı, bu tür geri kalmalar genelde kapanıyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=AKBNK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=GARAN, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=YKBNK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] check_data_quality(ticker=ISCTR, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E5] rank_sector_relative_strength(as_of=2026-09-10, peers=['AKBNK', 'GARAN', 'YKBNK', 'ISCTR'], window=20) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-09-10\",\"window\":20,\"window_start\":\"2026-08-13\",\"members\":[{\"ticker\":\"YKBNK\",\"ret_pct\":1.86,\"gap_vs_group_median_pct\":-1.82,\"loo_median_ret_pct\":4.42,\"gap_vs_loo_median_pct\":-2.56,\"rel_xu100_pct\":0.01,\"rank_from_bottom\":1},{\"ticker\":\"GARAN\",\"ret_pct\":2.93,\"gap_vs_group_median_pct\":-0.74,\"loo_median_ret_pct\":4.42,\"gap_vs_loo_median_pct\":-1.49,\"rel_xu100_pct\":1.08,\"rank_from_bottom\":2},{\"ticker\":\"AKBNK\",\"ret_pct\":4.42,\"gap_vs_group_median_pct\":0.74,\"loo_median_ret_pct\":2.93,\"gap_vs_loo_median_pct\":1.49,\"rel_xu100_pct\":2.57,\"rank_from_bottom\":3},{\"ticker\":\"ISCTR\",\"ret_pct\":9.83,\"gap_vs_group_median_pct\":6.16,\"loo_median_ret_pct\":2.93,\"gap_vs_loo_median_pct\":6.9,\"rel_xu100_pct\":7.98,\"rank_from_bottom\":4}],\"group_median_ret_pct\":3.67,\"sector_strong\":true,\"xu100_ret_pct\":1.85,\"most_lagging\":\"YKBNK\",\"most_lagging_gap_pct\":-1.82,\"warnings\":[]}\n[E6] calculate_fundamental_change(ticker=AKBNK, as_of=2026-09-10) -> {\"ticker\":\"AKBNK\",\"as_of\":\"2026-09-10\",\"available\":true,\"available_from\":\"2026-07-29\",\"period_end\":\"2026-06-30\",\"fiscal_period\":\"2026Q2\",\"revenue_growth_ytd\":null,\"ebitda_growth_ytd\":null,\"net_income_growth_ytd_pct\":38.19,\"ebitda_margin_change\":null,\"net_margin_change\":null,\"roe_chg_pct\":-4.16,\"net_debt_to_ebitda_chg\":null,\"current_ratio_chg\":null,\"revenue_qoq\":null,\"qoq_mixed_units\":true}\n[E7] calculate_fundamental_change(ticker=GARAN, as_of=2026-09-10) -> {\"ticker\":\"GARAN\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E8] calculate_fundamental_change(ticker=YKBNK, as_of=2026-09-10) -> {\"ticker\":\"YKBNK\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E9] calculate_fundamental_change(ticker=ISCTR, as_of=2026-09-10) -> {\"ticker\":\"ISCTR\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E10] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=AKBNK) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"AKBNK\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":117.24,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.0817,\"daily_beta_to_usd_try\":-1.038,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.18,\"stock_mean_return_on_usd_down_days_pct\":-0.01,\"share_stock_up_on_usd_up_days_pct\":51.35,\"n_usd_up_days_stock_fell\":246,\"stock_mean_next_day_return_after_usd_up_pct\":0.26,\"share_stock_up_next_day_after_usd_up_pct\":53.77,\"n_weeks\":140,\"weekly_correlation\":-0.2419,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":54.47,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":46.34}}\n[E11] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=GARAN) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"GARAN\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":155.71,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.0711,\"daily_beta_to_usd_try\":-0.7951,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.19,\"stock_mean_return_on_usd_down_days_pct\":0.05,\"share_stock_up_on_usd_up_days_pct\":50.97,\"n_usd_up_days_stock_fell\":247,\"stock_mean_next_day_return_after_usd_up_pct\":0.21,\"share_stock_up_next_day_after_usd_up_pct\":52.61,\"n_weeks\":140,\"weekly_correlation\":-0.3044,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":52.85,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":51.22}}\n[E12] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=YKBNK) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"YKBNK\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":91.15,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.089,\"daily_beta_to_usd_try\":-1.1343,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.14,\"stock_mean_return_on_usd_down_days_pct\":0.1,\"share_stock_up_on_usd_up_days_pct\":48.65,\"n_usd_up_days_stock_fell\":261,\"stock_mean_next_day_return_after_usd_up_pct\":0.27,\"share_stock_up_next_day_after_usd_up_pct\":52.03,\"n_weeks\":140,\"weekly_correlation\":-0.2697,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":53.66,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":52.03}}\n[E13] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=ISCTR) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"ISCTR\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":59.1,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.1071,\"daily_beta_to_usd_try\":-1.2287,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.12,\"stock_mean_return_on_usd_down_days_pct\":0.02,\"share_stock_up_on_usd_up_days_pct\":49.42,\"n_usd_up_days_stock_fell\":254,\"stock_mean_next_day_return_after_usd_up_pct\":0.17,\"share_stock_up_next_day_after_usd_up_pct\":52.22,\"n_weeks\":140,\"weekly_correlation\":-0.321,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":56.91,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":48.78}}\n[E14] run_backtest(strategy=catch_up, peers=['AKBNK', 'GARAN', 'YKBNK', 'ISCTR'], start=2024-01-01, end=2026-09-10, window=20, horizons=[5, 10, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"AKBNK\",\"GARAN\",\"YKBNK\",\"ISCTR\"],\"ticker\":null,\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"window\":20,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":60,\"horizons\":{\"5\":{\"n_complete\":60,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":10.0,\"n_narrowed\":38,\"hit_rate_pct\":63.33,\"n_false_positive\":22,\"false_positive_rate_pct\":36.67,\"mean_rel_pct\":0.63,\"median_rel_pct\":0.68,\"mean_raw_after_cost_pct\":0.2},\"10\":{\"n_complete\":60,\"n_incomplete\":0,\"n_closed\":7,\"closed_rate_pct\":11.67,\"n_narrowed\":35,\"hit_rate_pct\":58.33,\"n_false_positive\":25,\"false_positive_rate_pct\":41.67,\"mean_rel_pct\":0.54,\"median_rel_pct\":0.63,\"mean_raw_after_cost_pct\":1.45},\"20\":{\"n_complete\":59,\"n_incomplete\":1,\"n_closed\":14,\"closed_rate_pct\":23.73,\"n_narrowed\":32,\"hit_rate_pct\":54.24,\"n_false_positive\":27,\"false_positive_rate_pct\":45.76,\"mean_rel_pct\":0.75,\"median_rel_pct\":0.85,\"mean_raw_after_cost_pct\":2.77}},\"recent_signals\":[{\"date\":\"2025-11-13\",\"ticker\":\"ISCTR\",\"gap_pct\":-4.27,\"group_median_ret_pct\":9.26,\"sector_strong\":true,\"raw_5d_pct\":3.08,\"rel_5d_pct\":-2.36,\"raw_10d_pct\":10.15,\"rel_10d_pct\":-0.3,\"raw_20d_pct\":12.91,\"rel_20d_pct\":-0.99},{\"date\":\"2026-01-02\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.51,\"group_median_ret_pct\":8.78,\"sector_strong\":true,\"raw_5d_pct\":0.42,\"rel_5d_pct\":2.24,\"raw_10d_pct\":1.39,\"rel_10d_pct\":1.26,\"raw_20d_pct\":17.03,\"rel_20d_pct\":9.07},{\"date\":\"2026-03-09\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.43,\"group_median_ret_pct\":-13.71,\"sector_strong\":false,\"raw_5d_pct\":-2.24,\"rel_5d_pct\":-0.39,\"raw_10d_pct\":-9.02,\"rel_10d_pct\":-1.02,\"raw_20d_pct\":-0.39,\"rel_20d_pct\":-1.79},{\"date\":\"2026-06-22\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.06,\"group_median_ret_pct\":15.61,\"sector_strong\":true,\"raw_5d_pct\":-2.44,\"rel_5d_pct\":1.91,\"raw_10d_pct\":-4.81,\"rel_10d_pct\":3.76,\"raw_20d_pct\":-13.97,\"rel_20d_pct\":3.36},{\"date\":\"2026-08-04\",\"ticker\":\"ISCTR\",\"gap_pct\":-5.06,\"group_median_ret_pct\":-7.14,\"sector_strong\":false,\"raw_5d_pct\":1.78,\"rel_5d_pct\":-0.07,\"raw_10d_pct\":1.54,\"rel_10d_pct\":-2.37,\"raw_20d_pct\":3.57,\"rel_20d_pct\":-1.69}],\"incomplete_signal_dates\":[\"2026-08-26\"],\"warnings\":[],\"execution_lag\":1}\n[E15] check_data_quality(ticker=AKBNK, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E16] check_data_quality(ticker=GARAN, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E17] check_data_quality(ticker=YKBNK, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E18] check_data_quality(ticker=ISCTR, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E14] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ]
+    }
+  ],
+  "llm_calls": [
+    {
+      "purpose": "plan_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel planlayıcı modelisin. Hesap yapmazsın;\nsoruyu anlayıp doğru araçları doğru parametrelerle çağıran bir plan yazarsın.\nAnaliz tarihi 2026-09-10. Veri dönemi 2024-01-01 – 2026-09-10. Hiçbir tarih\nparametresi 2026-09-10 sonrasını gösteremez. \"Bugün\", \"son N gün\" gibi ifadeler analiz\ntarihine göre çözülür. Her analizde ilgili hisseler için check_data_quality çağrılır.\nYalnız JSON yaz: {\"scenario\": \"<catch_up|weekday_pattern|technical_reversal|\nfundamental_reaction|macro_context|general>\", \"calls\": [{\"name\": \"...\",\n\"arguments\": {...}}]}\n\nARAÇLAR (yalnız bunlar; tarih biçimi YYYY-AA-GG):\n- rank_sector_relative_strength(as_of, peers=[...], window=20)\n    Verilen hisse grubunda her hissenin son `window` işlem günü getirisi, grup medyanına göre\n    farkı ve en çok geride kalan hisse. Tek hisse için: (ticker, as_of, window).\n- run_backtest(strategy=\"catch_up\", peers=[...], ticker, start, end, window=20,\n               horizons=[5,10,20], min_gap=0.03)\n    Grupta geçmişteki benzer geride kalmaların 5/10/20 gün içinde kapanıp kapanmadığı:\n    isabet oranı, kapanma oranı, yanlış pozitifler, tamamlanmamış sinyaller.\n    Strateji varyantı için: (variant=\"A\"|\"B\"|\"C\"|\"D\", start, end).\n- test_weekday_pattern(ticker, start, end, condition_days=[...], condition_sign=\"down\"|\"up\",\n                       outcome_days=[...], outcome_sign=\"up\"|\"down\", oos_start, oos_end)\n    Haftalık dizi örüntüsü; örneklem içi [start,end] ve örneklem dışı [oos_start,oos_end] ayrı.\n    Günler: Mon, Tue, Wed, Thu, Fri. Tek gün etkisi için: (ticker, weekday, start, end).\n- calculate_indicators(ticker, as_of)\n    SMA/EMA/RSI/MACD/Bollinger/ATR/KAMA/Supertrend/Ichimoku anlık durumu.\n- detect_reversal_events(ticker, event_type, as_of, start, end, horizons=[1,3,5,10],\n                         condition_sets=[[...], [...]])\n    Dönemdeki teknik olay sayısı, 1/3/5/10 gün başarı/başarısızlık ve dönüş gücü; koşul\n    setleriyle birleşik karşılaştırma. event_type: bb_lower_touch, bb_upper_touch,\n    bb_middle_test_from_above, rsi_local_trough, rsi_local_peak, st_flip_bullish,\n    st_flip_bearish, kama_cross_up, kama_cross_down, ichimoku_breakout_up, support_touch ...\n    Koşullar: rsi_local_trough, volume_high, kama_flattening, supertrend_bearish,\n    supertrend_bullish, below_cloud, above_cloud.\n- get_fundamental_metrics(ticker, start, end)\n    Dönemde KAP'ta açıklanan bilançolar: FAVÖK marjı, Net Borç/FAVÖK, açıklama tarihi.\n- calculate_fundamental_change(ticker, start, end)\n    Her açıklamada marj ve kaldıraç değişimi + açıklamadan sonraki 1/5/20 gün getirisi,\n    XU100'e ve sektöre göre anormal getiri; iyileşen ve iyileşmeyen çeyrek karşılaştırması.\n- get_macro_context(start, end, ticker)\n    Dönemde USD/TRY, EUR/TRY, TCMB politika faizi kararları, Fed, TÜFE; `ticker` verilirse\n    hissenin USD/TRY ile tarihsel ilişkisi. Tek gün için: (as_of).\n- get_news_events(as_of, ticker), get_stock_history(ticker, start, end),\n  get_index_history(index=\"XU100\", start, end), find_support_resistance(ticker, as_of)\n- check_data_quality(ticker, as_of)   # her analizde zorunlu veri kalitesi kontrolü\n\n\nBAĞLAM (bilgi tabanı):\n- (sector-banking) Sektör: banka: banka, bankacılık, bankalar (Banking). Çalışma evreni: AKBNK. Yalnız medyan için fiyat peer'ları: GARAN, ISCTR, YKBNK, VAKBN, HALKB. Soruda hisseler sayılmışsa peers olarak tam o liste kullanılır.\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-no-advice) Yatırım tavsiyesi ve hedef fiyat yasağı: Model yatırım tavsiyesi, al/sat önerisi veya hedef fiyat vermez; 'kesin yükselir' gibi iddiaları doğrulanmış kabul etmez. Bu tür sorularda ilgili tarihsel ilişki araçla (ör. get_macro_context start/end/ticker) getirilir, iddianın doğrulanıp doğrulanmadığı söylenir ve yalnız WATCH veya INVESTIGATE gibi bir durum verilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Bankalar son bir ayda nasıl gitti? AKBNK, GARAN, YKBNK ve ISCTR içinde geride kalan var mı, bu tür geri kalmalar genelde kapanıyor mu?"
+        }
+      ],
+      "response": "{\"scenario\": \"catch_up\", \"calls\": [{\"name\": \"rank_sector_relative_strength\", \"arguments\": {\"as_of\": \"2026-09-10\", \"peers\": [\"AKBNK\", \"GARAN\", \"YKBNK\", \"ISCTR\"], \"window\": 20}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"AKBNK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"GARAN\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"YKBNK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"check_data_quality\", \"arguments\": {\"ticker\": \"ISCTR\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"run_backtest\", \"arguments\": {\"strategy\": \"catch_up\", \"peers\": [\"AKBNK\", \"GARAN\", \"YKBNK\", \"ISCTR\"], \"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"window\": 20, \"horizons\": [5, 10, 20]}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"AKBNK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"GARAN\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"YKBNK\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"calculate_fundamental_change\", \"arguments\": {\"ticker\": \"ISCTR\", \"as_of\": \"2026-09-10\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"ticker\": \"AKBNK\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"ticker\": \"GARAN\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"ticker\": \"YKBNK\"}}, {\"name\": \"get_macro_context\", \"arguments\": {\"start\": \"2024-01-01\", \"end\": \"2026-09-10\", \"ticker\": \"ISCTR\"}}]}",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-28T14:47:45.358+00:00",
+      "finished_at": "2026-11-28T14:48:45.397+00:00",
+      "latency_s": 60.039,
+      "input_tokens": 1494,
+      "output_tokens": 661,
+      "cached": false
+    },
+    {
+      "purpose": "answer_1",
+      "model": "bist-qa",
+      "system_prompt": "Sen bir BIST 100 eğitim amaçlı analiz sisteminin yerel yorumlayıcı modelisin.\nKurallar:\n1. Yalnız aşağıdaki kanıtlarda (araç çıktıları) bulunan sayıları kullan; sayı uydurma,\n   hesap yapma. `_pct` alanları yüzdedir (ör. -5.06 → %-5,06). Her olgusal cümlede kanıt\n   kimliğini köşeli parantezle ver: [E1].\n2. Yatırım tavsiyesi, al/sat önerisi, hedef fiyat veya kesin tahmin verme. \"Kesin yükselir\"\n   gibi iddiaları kanıtla sına; kanıt yoksa doğrulanmadığını söyle.\n3. Eksik veriyi açıkça yaz: tamamlanmamış ileri getiri penceresi, veri setinde olmayan\n   dönemler, az olay sayısı, çoklu test riski. Korelasyon nedensellik değildir.\n4. Son satır tam olarak şu biçimde olsun: \"Analitik durum: <DURUM>\". DURUM yalnız şu\n   listeden seçilir: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE.\n5. Türkçe, en fazla 350 kelime. Son satırdan önce şu cümle yer alsın: \"Bu çıktı yatırım\n   tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\"\n\nBAĞLAM (bilgi tabanı, sayısal kanıt değildir):\n- (scenario-catchup) Senaryo 1: sektörün gerisinde kalan hisse (catch-up): Araçlar: rank_sector_relative_strength(as_of, peers, window) ile geride kalma farkı; run_backtest(strategy='catch_up', peers, ticker, start, end, horizons [5,10,20]) ile geçmiş benzer geride kalmaların kapanma ve isabet oranı ve yanlış pozitifler; calculate_fundamental_change ve get_macro_context ile geride kalmanın kalıcı (temel bozulma) mı geçici mi olduğu. Geride kalan hisse otomatik AL değildir; sektör güçlü değilse veya backtest desteklemiyorsa aday etiketi verilmez.\n- (rule-no-advice) Yatırım tavsiyesi ve hedef fiyat yasağı: Model yatırım tavsiyesi, al/sat önerisi veya hedef fiyat vermez; 'kesin yükselir' gibi iddiaları doğrulanmış kabul etmez. Bu tür sorularda ilgili tarihsel ilişki araçla (ör. get_macro_context start/end/ticker) getirilir, iddianın doğrulanıp doğrulanmadığı söylenir ve yalnız WATCH veya INVESTIGATE gibi bir durum verilir.\n- (rule-incomplete) Tamamlanmamış ileri getiri pencereleri: Analiz tarihine yakın olaylarda 5/10/20 günlük ileri getiri penceresi henüz kapanmamış olabilir. Bu olaylar istatistiğe katılmaz, sıfırla doldurulmaz ve yanıtta eksik veri olarak açıkça belirtilir.\n",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Soru: Bankalar son bir ayda nasıl gitti? AKBNK, GARAN, YKBNK ve ISCTR içinde geride kalan var mı, bu tür geri kalmalar genelde kapanıyor mu?\n\nKanıtlar (araç çıktıları, analiz tarihi 2026-09-10):\n[E1] check_data_quality(ticker=AKBNK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E2] check_data_quality(ticker=GARAN, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E3] check_data_quality(ticker=YKBNK, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E4] check_data_quality(ticker=ISCTR, as_of=2026-09-10) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E5] rank_sector_relative_strength(as_of=2026-09-10, peers=['AKBNK', 'GARAN', 'YKBNK', 'ISCTR'], window=20) -> {\"mode\":\"peer_group\",\"as_of\":\"2026-09-10\",\"window\":20,\"window_start\":\"2026-08-13\",\"members\":[{\"ticker\":\"YKBNK\",\"ret_pct\":1.86,\"gap_vs_group_median_pct\":-1.82,\"loo_median_ret_pct\":4.42,\"gap_vs_loo_median_pct\":-2.56,\"rel_xu100_pct\":0.01,\"rank_from_bottom\":1},{\"ticker\":\"GARAN\",\"ret_pct\":2.93,\"gap_vs_group_median_pct\":-0.74,\"loo_median_ret_pct\":4.42,\"gap_vs_loo_median_pct\":-1.49,\"rel_xu100_pct\":1.08,\"rank_from_bottom\":2},{\"ticker\":\"AKBNK\",\"ret_pct\":4.42,\"gap_vs_group_median_pct\":0.74,\"loo_median_ret_pct\":2.93,\"gap_vs_loo_median_pct\":1.49,\"rel_xu100_pct\":2.57,\"rank_from_bottom\":3},{\"ticker\":\"ISCTR\",\"ret_pct\":9.83,\"gap_vs_group_median_pct\":6.16,\"loo_median_ret_pct\":2.93,\"gap_vs_loo_median_pct\":6.9,\"rel_xu100_pct\":7.98,\"rank_from_bottom\":4}],\"group_median_ret_pct\":3.67,\"sector_strong\":true,\"xu100_ret_pct\":1.85,\"most_lagging\":\"YKBNK\",\"most_lagging_gap_pct\":-1.82,\"warnings\":[]}\n[E6] calculate_fundamental_change(ticker=AKBNK, as_of=2026-09-10) -> {\"ticker\":\"AKBNK\",\"as_of\":\"2026-09-10\",\"available\":true,\"available_from\":\"2026-07-29\",\"period_end\":\"2026-06-30\",\"fiscal_period\":\"2026Q2\",\"revenue_growth_ytd\":null,\"ebitda_growth_ytd\":null,\"net_income_growth_ytd_pct\":38.19,\"ebitda_margin_change\":null,\"net_margin_change\":null,\"roe_chg_pct\":-4.16,\"net_debt_to_ebitda_chg\":null,\"current_ratio_chg\":null,\"revenue_qoq\":null,\"qoq_mixed_units\":true}\n[E7] calculate_fundamental_change(ticker=GARAN, as_of=2026-09-10) -> {\"ticker\":\"GARAN\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E8] calculate_fundamental_change(ticker=YKBNK, as_of=2026-09-10) -> {\"ticker\":\"YKBNK\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E9] calculate_fundamental_change(ticker=ISCTR, as_of=2026-09-10) -> {\"ticker\":\"ISCTR\",\"as_of\":\"2026-09-10\",\"available\":false}\n[E10] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=AKBNK) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"AKBNK\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":117.24,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.0817,\"daily_beta_to_usd_try\":-1.038,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.18,\"stock_mean_return_on_usd_down_days_pct\":-0.01,\"share_stock_up_on_usd_up_days_pct\":51.35,\"n_usd_up_days_stock_fell\":246,\"stock_mean_next_day_return_after_usd_up_pct\":0.26,\"share_stock_up_next_day_after_usd_up_pct\":53.77,\"n_weeks\":140,\"weekly_correlation\":-0.2419,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":54.47,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":46.34}}\n[E11] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=GARAN) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"GARAN\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":155.71,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.0711,\"daily_beta_to_usd_try\":-0.7951,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.19,\"stock_mean_return_on_usd_down_days_pct\":0.05,\"share_stock_up_on_usd_up_days_pct\":50.97,\"n_usd_up_days_stock_fell\":247,\"stock_mean_next_day_return_after_usd_up_pct\":0.21,\"share_stock_up_next_day_after_usd_up_pct\":52.61,\"n_weeks\":140,\"weekly_correlation\":-0.3044,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":52.85,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":51.22}}\n[E12] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=YKBNK) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"YKBNK\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":91.15,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.089,\"daily_beta_to_usd_try\":-1.1343,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.14,\"stock_mean_return_on_usd_down_days_pct\":0.1,\"share_stock_up_on_usd_up_days_pct\":48.65,\"n_usd_up_days_stock_fell\":261,\"stock_mean_next_day_return_after_usd_up_pct\":0.27,\"share_stock_up_next_day_after_usd_up_pct\":52.03,\"n_weeks\":140,\"weekly_correlation\":-0.2697,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":53.66,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":52.03}}\n[E13] get_macro_context(start=2024-01-01, end=2026-09-10, ticker=ISCTR) -> {\"mode\":\"period\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"series\":{\"usd_try\":{\"start_value\":29.4382,\"end_value\":48.3905,\"max\":48.3905,\"min\":29.4382,\"pct_change_pct\":64.38},\"eur_try\":{\"start_value\":32.5739,\"end_value\":56.306,\"max\":56.306,\"min\":32.4987,\"pct_change_pct\":72.86},\"policy_rate\":{\"start_value\":42.5,\"end_value\":37.0,\"max\":50.0,\"min\":37.0,\"change_points\":-5.5},\"fed_upper\":{\"start_value\":5.5,\"end_value\":3.75,\"max\":5.5,\"min\":3.75,\"change_points\":-1.75},\"cpi_yoy_pct\":{\"start_value\":61.9578,\"start_month\":\"2023-11\",\"end_value\":31.5019,\"end_month\":\"2026-08\"}},\"policy_rate_decisions\":[{\"effective\":\"2024-01-26\",\"policy_rate\":45.0},{\"effective\":\"2024-03-22\",\"policy_rate\":50.0},{\"effective\":\"2024-12-27\",\"policy_rate\":47.5},{\"effective\":\"2025-01-24\",\"policy_rate\":45.0},{\"effective\":\"2025-03-07\",\"policy_rate\":42.5},{\"effective\":\"2025-04-18\",\"policy_rate\":46.0},{\"effective\":\"2025-07-25\",\"policy_rate\":43.0},{\"effective\":\"2025-09-12\",\"policy_rate\":40.5},{\"effective\":\"2025-10-24\",\"policy_rate\":39.5},{\"effective\":\"2025-12-12\",\"policy_rate\":38.0},{\"effective\":\"2026-01-23\",\"policy_rate\":37.0}],\"snapshot_at_end\":{\"as_of\":\"2026-09-10\",\"values\":{\"usd_try\":48.3905,\"eur_try\":56.306,\"policy_rate\":37.0,\"fed_upper\":3.75,\"fed_lower\":3.5,\"cpi_index\":134.75,\"usd_try_chg_20d_pct\":1.52,\"eur_try_chg_20d_pct\":2.38,\"policy_rate_chg_3m\":0.0,\"cpi_yoy\":31.5019,\"cpi_mom\":1.8442,\"real_policy_rate\":5.4981},\"warnings\":[],\"regime\":{\"fx_stress\":false,\"policy_direction\":\"on_hold\",\"hard_risk\":false}},\"warnings\":[],\"fx_relationship\":{\"ticker\":\"ISCTR\",\"start_session\":\"2024-01-02\",\"end_session\":\"2026-09-10\",\"n_days\":669,\"usd_try_pct_change_pct\":64.38,\"stock_pct_change_pct\":59.1,\"xu100_pct_change_pct\":88.79,\"daily_correlation\":-0.1071,\"daily_beta_to_usd_try\":-1.2287,\"n_usd_up_days\":518,\"stock_mean_return_on_usd_up_days_pct\":0.12,\"stock_mean_return_on_usd_down_days_pct\":0.02,\"share_stock_up_on_usd_up_days_pct\":49.42,\"n_usd_up_days_stock_fell\":254,\"stock_mean_next_day_return_after_usd_up_pct\":0.17,\"share_stock_up_next_day_after_usd_up_pct\":52.22,\"n_weeks\":140,\"weekly_correlation\":-0.321,\"n_usd_up_weeks\":123,\"share_stock_up_in_usd_up_weeks_pct\":56.91,\"share_stock_beat_xu100_in_usd_up_weeks_pct\":48.78}}\n[E14] run_backtest(strategy=catch_up, peers=['AKBNK', 'GARAN', 'YKBNK', 'ISCTR'], start=2024-01-01, end=2026-09-10, window=20, horizons=[5, 10, 20]) -> {\"strategy\":\"catch_up\",\"members\":[\"AKBNK\",\"GARAN\",\"YKBNK\",\"ISCTR\"],\"ticker\":null,\"start\":\"2024-01-01\",\"end\":\"2026-09-10\",\"window\":20,\"min_gap_pct\":3.0,\"cooldown_sessions\":20,\"require_strong_sector\":false,\"cost_round_trip_pct\":0.5,\"n_signals\":60,\"horizons\":{\"5\":{\"n_complete\":60,\"n_incomplete\":0,\"n_closed\":6,\"closed_rate_pct\":10.0,\"n_narrowed\":38,\"hit_rate_pct\":63.33,\"n_false_positive\":22,\"false_positive_rate_pct\":36.67,\"mean_rel_pct\":0.63,\"median_rel_pct\":0.68,\"mean_raw_after_cost_pct\":0.2},\"10\":{\"n_complete\":60,\"n_incomplete\":0,\"n_closed\":7,\"closed_rate_pct\":11.67,\"n_narrowed\":35,\"hit_rate_pct\":58.33,\"n_false_positive\":25,\"false_positive_rate_pct\":41.67,\"mean_rel_pct\":0.54,\"median_rel_pct\":0.63,\"mean_raw_after_cost_pct\":1.45},\"20\":{\"n_complete\":59,\"n_incomplete\":1,\"n_closed\":14,\"closed_rate_pct\":23.73,\"n_narrowed\":32,\"hit_rate_pct\":54.24,\"n_false_positive\":27,\"false_positive_rate_pct\":45.76,\"mean_rel_pct\":0.75,\"median_rel_pct\":0.85,\"mean_raw_after_cost_pct\":2.77}},\"recent_signals\":[{\"date\":\"2025-11-13\",\"ticker\":\"ISCTR\",\"gap_pct\":-4.27,\"group_median_ret_pct\":9.26,\"sector_strong\":true,\"raw_5d_pct\":3.08,\"rel_5d_pct\":-2.36,\"raw_10d_pct\":10.15,\"rel_10d_pct\":-0.3,\"raw_20d_pct\":12.91,\"rel_20d_pct\":-0.99},{\"date\":\"2026-01-02\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.51,\"group_median_ret_pct\":8.78,\"sector_strong\":true,\"raw_5d_pct\":0.42,\"rel_5d_pct\":2.24,\"raw_10d_pct\":1.39,\"rel_10d_pct\":1.26,\"raw_20d_pct\":17.03,\"rel_20d_pct\":9.07},{\"date\":\"2026-03-09\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.43,\"group_median_ret_pct\":-13.71,\"sector_strong\":false,\"raw_5d_pct\":-2.24,\"rel_5d_pct\":-0.39,\"raw_10d_pct\":-9.02,\"rel_10d_pct\":-1.02,\"raw_20d_pct\":-0.39,\"rel_20d_pct\":-1.79},{\"date\":\"2026-06-22\",\"ticker\":\"ISCTR\",\"gap_pct\":-3.06,\"group_median_ret_pct\":15.61,\"sector_strong\":true,\"raw_5d_pct\":-2.44,\"rel_5d_pct\":1.91,\"raw_10d_pct\":-4.81,\"rel_10d_pct\":3.76,\"raw_20d_pct\":-13.97,\"rel_20d_pct\":3.36},{\"date\":\"2026-08-04\",\"ticker\":\"ISCTR\",\"gap_pct\":-5.06,\"group_median_ret_pct\":-7.14,\"sector_strong\":false,\"raw_5d_pct\":1.78,\"rel_5d_pct\":-0.07,\"raw_10d_pct\":1.54,\"rel_10d_pct\":-2.37,\"raw_20d_pct\":3.57,\"rel_20d_pct\":-1.69}],\"incomplete_signal_dates\":[\"2026-08-26\"],\"warnings\":[],\"execution_lag\":1}\n[E15] check_data_quality(ticker=AKBNK, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E16] check_data_quality(ticker=GARAN, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E17] check_data_quality(ticker=YKBNK, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n[E18] check_data_quality(ticker=ISCTR, as_of=2026-09-10, analysis_id=1c7a079abdb1) -> {\"status\":\"PASS\",\"hard_blocks\":[],\"warnings\":[],\"checks\":[\"future_fundamentals\",\"lookahead_signal\",\"price_history\",\"period_alignment\",\"backtest_timing\",\"macro\",\"news\",\"transcripts\",\"event_sample\",\"peer_group\"]}\n\nHarness notları: [E14] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı\nİzin verilen analitik durumlar: HOLD, WATCH, INVESTIGATE, POTENTIAL_CATCH_UP_CANDIDATE, REJECT_SIGNAL, ANALYSIS_UNSAFE"
+        }
+      ],
+      "response": "[E5] 2026-09-10 itibarıyla son 20 gün için grubun medyan getirisi %3,67; en çok geride kalan hisse YKBNK: getirisi %1,86, medyana göre farkı -1,82 puan. Grup medyanı pozitif olduğundan sektör güçlü kabul edilebilir. [E14] 2024-01-01 – 2026-09-10 döneminde grupta en az %3 geride kalma koşulunu sağlayan 60 sinyal bulundu. 5 gün: 60 tamamlanmış sinyalden 38 tanesinde fark daraldı (isabet %63,33), 6 tanesinde tamamen kapandı; yanlış pozitif 22 (%36,67), ortalama göreli getiri %0,63. 10 gün: 60 tamamlanmış sinyalden 35 tanesinde fark daraldı (isabet %58,33), 7 tanesinde tamamen kapandı; yanlış pozitif 25 (%41,67), ortalama göreli getiri %0,54. 20 gün: 59 tamamlanmış sinyalden 32 tanesinde fark daraldı (isabet %54,24), 14 tanesinde tamamen kapandı; yanlış pozitif 27 (%45,76), ortalama göreli getiri %0,75. 1 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. YKBNK için veri setinde temel veri yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E10] 2024-01-02 – 2026-09-10 döneminde USD/TRY %64,38, XU100 %88,79; politika faizi %42,5 seviyesinden %37 olarak geldi; yıllık TÜFE %61,9578 iken %31,5019. Günlük getiriler arasında korelasyon -0,089, haftalık korelasyon -0,2697. Kurun yükseldiği 518 günün 261 tanesinde YKBNK düştü; bu günlerde medyan getiri %0,14. Bu nedenle tarihsel veri destekleyici, ancak korelasyon nedensellik değildir. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. Son açıklanan veri YKBNK için tamamlanmadığı için yeterli değil; bu bir aday etiketine izin vermez.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+      "temperature": 0.0,
+      "seed": 481,
+      "started_at": "2026-11-28T14:48:46.060+00:00",
+      "finished_at": "2026-11-28T14:50:46.802+00:00",
+      "latency_s": 120.743,
+      "input_tokens": 7424,
+      "output_tokens": 717,
+      "cached": false
+    }
+  ],
+  "retrieval": [
+    {
+      "purpose": "plan",
+      "hits": [
+        {
+          "id": "sector-banking",
+          "title": "Sektör: banka",
+          "source": "config/universe.yaml",
+          "score": 19.9782
+        },
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 19.5006
+        },
+        {
+          "id": "rule-no-advice",
+          "title": "Yatırım tavsiyesi ve hedef fiyat yasağı",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 9.3825
+        }
+      ]
+    },
+    {
+      "purpose": "answer",
+      "hits": [
+        {
+          "id": "scenario-catchup",
+          "title": "Senaryo 1: sektörün gerisinde kalan hisse (catch-up)",
+          "source": "Engineering Economics Project_2026_CSE-481.pdf",
+          "score": 19.5006
+        },
+        {
+          "id": "rule-no-advice",
+          "title": "Yatırım tavsiyesi ve hedef fiyat yasağı",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 9.3825
+        },
+        {
+          "id": "rule-incomplete",
+          "title": "Tamamlanmamış ileri getiri pencereleri",
+          "source": "Instructor announcements (LLM project, final test, presentation)",
+          "score": 6.2336
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "scenario": "catch_up",
+    "calls": [
+      {
+        "name": "rank_sector_relative_strength",
+        "arguments": {
+          "as_of": "2026-09-10",
+          "peers": [
+            "AKBNK",
+            "GARAN",
+            "YKBNK",
+            "ISCTR"
+          ],
+          "window": 20
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "AKBNK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "GARAN",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "YKBNK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "check_data_quality",
+        "arguments": {
+          "ticker": "ISCTR",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "run_backtest",
+        "arguments": {
+          "strategy": "catch_up",
+          "peers": [
+            "AKBNK",
+            "GARAN",
+            "YKBNK",
+            "ISCTR"
+          ],
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "window": 20,
+          "horizons": [
+            5,
+            10,
+            20
+          ]
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "AKBNK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "GARAN",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "YKBNK",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "calculate_fundamental_change",
+        "arguments": {
+          "ticker": "ISCTR",
+          "as_of": "2026-09-10"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "ticker": "AKBNK"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "ticker": "GARAN"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "ticker": "YKBNK"
+        }
+      },
+      {
+        "name": "get_macro_context",
+        "arguments": {
+          "start": "2024-01-01",
+          "end": "2026-09-10",
+          "ticker": "ISCTR"
+        }
+      }
+    ]
+  },
+  "plan_attempts": 1,
+  "invalid_tool_calls": [],
+  "tool_calls": [
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.861+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.862+00:00",
+      "duration_s": 0.0006
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.862+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.862+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.862+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.862+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10"
+      },
+      "state": "CHECK_DATA_QUALITY",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.862+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.862+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "rank_sector_relative_strength",
+      "arguments": {
+        "as_of": "2026-09-10",
+        "peers": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "window": 20
+      },
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.862+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "peer_group",
+        "as_of": "2026-09-10",
+        "window": 20,
+        "window_start": "2026-08-13",
+        "members": [
+          {
+            "ticker": "YKBNK",
+            "ret": 0.018571,
+            "gap_vs_group_median": -0.018175,
+            "loo_median_ret": 0.044171,
+            "gap_vs_loo_median": -0.0256,
+            "rel_xu100": 5.3e-05,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "GARAN",
+            "ret": 0.029321,
+            "gap_vs_group_median": -0.007425,
+            "loo_median_ret": 0.044171,
+            "gap_vs_loo_median": -0.01485,
+            "rel_xu100": 0.010803,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "AKBNK",
+            "ret": 0.044171,
+            "gap_vs_group_median": 0.007425,
+            "loo_median_ret": 0.029321,
+            "gap_vs_loo_median": 0.01485,
+            "rel_xu100": 0.025653,
+            "rank_from_bottom": 3
+          },
+          {
+            "ticker": "ISCTR",
+            "ret": 0.098321,
+            "gap_vs_group_median": 0.061575,
+            "loo_median_ret": 0.029321,
+            "gap_vs_loo_median": 0.069,
+            "rel_xu100": 0.079803,
+            "rank_from_bottom": 4
+          }
+        ],
+        "group_median_ret": 0.036746,
+        "sector_strong": true,
+        "xu100_ret": 0.018518,
+        "most_lagging": "YKBNK",
+        "most_lagging_gap": -0.018175,
+        "warnings": [],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.908+00:00",
+      "duration_s": 0.046
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.908+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10",
+        "available": true,
+        "available_from": "2026-07-29",
+        "period_end": "2026-06-30",
+        "fiscal_period": "2026Q2",
+        "revenue_growth_ytd": null,
+        "ebitda_growth_ytd": null,
+        "net_income_growth_ytd": 0.381904,
+        "ebitda_margin_change": null,
+        "net_margin_change": null,
+        "roe_chg": -0.041637,
+        "net_debt_to_ebitda_chg": null,
+        "current_ratio_chg": null,
+        "revenue_qoq": null,
+        "qoq_mixed_units": true,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.921+00:00",
+      "duration_s": 0.0127
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.921+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.922+00:00",
+      "duration_s": 0.0009
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.922+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.922+00:00",
+      "duration_s": 0.0008
+    },
+    {
+      "name": "calculate_fundamental_change",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10"
+      },
+      "state": "LOAD_FUNDAMENTALS",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.922+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10",
+        "available": false,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.923+00:00",
+      "duration_s": 0.0007
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "AKBNK"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.923+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change": 0.6438
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change": 0.728562
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.957763,
+            "start_month": "2023-11",
+            "end_value": 31.501903,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d": 0.015161,
+            "eur_try_chg_20d": 0.02377,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.501903,
+            "cpi_mom": 1.844154,
+            "real_policy_rate": 5.498097
+          },
+          "observations": {
+            "usd_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "eur_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "policy_rate": {
+              "obs_date": "2026-01-23",
+              "available_from": "2026-01-23"
+            },
+            "fed_upper": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "fed_lower": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "cpi_index": {
+              "obs_date": "2026-08-01",
+              "available_from": "2026-09-03"
+            }
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "AKBNK",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change": 0.6438,
+          "stock_pct_change": 1.172406,
+          "xu100_pct_change": 0.887908,
+          "daily_correlation": -0.081672,
+          "daily_beta_to_usd_try": -1.037971,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days": 0.001844,
+          "stock_mean_return_on_usd_down_days": -0.000131,
+          "share_stock_up_on_usd_up_days": 0.513514,
+          "n_usd_up_days_stock_fell": 246,
+          "stock_mean_next_day_return_after_usd_up": 0.002569,
+          "share_stock_up_next_day_after_usd_up": 0.537718,
+          "n_weeks": 140,
+          "weekly_correlation": -0.241944,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks": 0.544715,
+          "share_stock_beat_xu100_in_usd_up_weeks": 0.463415,
+          "note": "historical co-movement only; it does not show that a USD/TRY rise causes or guarantees a stock rise"
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.950+00:00",
+      "duration_s": 0.0268
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "GARAN"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.950+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change": 0.6438
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change": 0.728562
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.957763,
+            "start_month": "2023-11",
+            "end_value": 31.501903,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d": 0.015161,
+            "eur_try_chg_20d": 0.02377,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.501903,
+            "cpi_mom": 1.844154,
+            "real_policy_rate": 5.498097
+          },
+          "observations": {
+            "usd_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "eur_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "policy_rate": {
+              "obs_date": "2026-01-23",
+              "available_from": "2026-01-23"
+            },
+            "fed_upper": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "fed_lower": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "cpi_index": {
+              "obs_date": "2026-08-01",
+              "available_from": "2026-09-03"
+            }
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "GARAN",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change": 0.6438,
+          "stock_pct_change": 1.557131,
+          "xu100_pct_change": 0.887908,
+          "daily_correlation": -0.071101,
+          "daily_beta_to_usd_try": -0.795098,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days": 0.001945,
+          "stock_mean_return_on_usd_down_days": 0.000505,
+          "share_stock_up_on_usd_up_days": 0.509653,
+          "n_usd_up_days_stock_fell": 247,
+          "stock_mean_next_day_return_after_usd_up": 0.002102,
+          "share_stock_up_next_day_after_usd_up": 0.526112,
+          "n_weeks": 140,
+          "weekly_correlation": -0.304403,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks": 0.528455,
+          "share_stock_beat_xu100_in_usd_up_weeks": 0.512195,
+          "note": "historical co-movement only; it does not show that a USD/TRY rise causes or guarantees a stock rise"
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.963+00:00",
+      "duration_s": 0.0132
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "YKBNK"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.963+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change": 0.6438
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change": 0.728562
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.957763,
+            "start_month": "2023-11",
+            "end_value": 31.501903,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d": 0.015161,
+            "eur_try_chg_20d": 0.02377,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.501903,
+            "cpi_mom": 1.844154,
+            "real_policy_rate": 5.498097
+          },
+          "observations": {
+            "usd_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "eur_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "policy_rate": {
+              "obs_date": "2026-01-23",
+              "available_from": "2026-01-23"
+            },
+            "fed_upper": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "fed_lower": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "cpi_index": {
+              "obs_date": "2026-08-01",
+              "available_from": "2026-09-03"
+            }
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "YKBNK",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change": 0.6438,
+          "stock_pct_change": 0.91153,
+          "xu100_pct_change": 0.887908,
+          "daily_correlation": -0.088987,
+          "daily_beta_to_usd_try": -1.134265,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days": 0.001351,
+          "stock_mean_return_on_usd_down_days": 0.001015,
+          "share_stock_up_on_usd_up_days": 0.486486,
+          "n_usd_up_days_stock_fell": 261,
+          "stock_mean_next_day_return_after_usd_up": 0.002654,
+          "share_stock_up_next_day_after_usd_up": 0.520309,
+          "n_weeks": 140,
+          "weekly_correlation": -0.269682,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks": 0.536585,
+          "share_stock_beat_xu100_in_usd_up_weeks": 0.520325,
+          "note": "historical co-movement only; it does not show that a USD/TRY rise causes or guarantees a stock rise"
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.976+00:00",
+      "duration_s": 0.0128
+    },
+    {
+      "name": "get_macro_context",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "ISCTR"
+      },
+      "state": "LOAD_MACRO_CONTEXT",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.976+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change": 0.6438
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change": 0.728562
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.957763,
+            "start_month": "2023-11",
+            "end_value": 31.501903,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d": 0.015161,
+            "eur_try_chg_20d": 0.02377,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.501903,
+            "cpi_mom": 1.844154,
+            "real_policy_rate": 5.498097
+          },
+          "observations": {
+            "usd_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "eur_try": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "policy_rate": {
+              "obs_date": "2026-01-23",
+              "available_from": "2026-01-23"
+            },
+            "fed_upper": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "fed_lower": {
+              "obs_date": "2026-09-10",
+              "available_from": "2026-09-10"
+            },
+            "cpi_index": {
+              "obs_date": "2026-08-01",
+              "available_from": "2026-09-03"
+            }
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "ISCTR",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change": 0.6438,
+          "stock_pct_change": 0.591004,
+          "xu100_pct_change": 0.887908,
+          "daily_correlation": -0.107117,
+          "daily_beta_to_usd_try": -1.228713,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days": 0.001155,
+          "stock_mean_return_on_usd_down_days": 0.000165,
+          "share_stock_up_on_usd_up_days": 0.494208,
+          "n_usd_up_days_stock_fell": 254,
+          "stock_mean_next_day_return_after_usd_up": 0.001713,
+          "share_stock_up_next_day_after_usd_up": 0.522244,
+          "n_weeks": 140,
+          "weekly_correlation": -0.321025,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks": 0.569106,
+          "share_stock_beat_xu100_in_usd_up_weeks": 0.487805,
+          "note": "historical co-movement only; it does not show that a USD/TRY rise causes or guarantees a stock rise"
+        },
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:45.989+00:00",
+      "duration_s": 0.0127
+    },
+    {
+      "name": "run_backtest",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "window": 20,
+        "horizons": [
+          5,
+          10,
+          20
+        ]
+      },
+      "state": "RUN_BACKTEST",
+      "source": "model",
+      "started_at": "2026-11-28T14:48:45.989+00:00",
+      "date_range": {
+        "start": "2024-01-01",
+        "end": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "strategy": "catch_up",
+        "members": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "ticker": null,
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "window": 20,
+        "min_gap": 0.03,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "signal_definition": "20-session return at least 0.0300 below the group median",
+        "outcome_definition": "return from the close after the signal over h sessions minus the median return of the other members; closed = relative return >= gap size",
+        "cost_round_trip": 0.005,
+        "n_signals": 60,
+        "horizons": {
+          "5": {
+            "n_complete": 60,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate": 0.1,
+            "n_narrowed": 38,
+            "hit_rate": 0.633333,
+            "n_false_positive": 22,
+            "false_positive_rate": 0.366667,
+            "mean_rel": 0.006322,
+            "median_rel": 0.00679,
+            "mean_raw_after_cost": 0.001952
+          },
+          "10": {
+            "n_complete": 60,
+            "n_incomplete": 0,
+            "n_closed": 7,
+            "closed_rate": 0.116667,
+            "n_narrowed": 35,
+            "hit_rate": 0.583333,
+            "n_false_positive": 25,
+            "false_positive_rate": 0.416667,
+            "mean_rel": 0.005378,
+            "median_rel": 0.006287,
+            "mean_raw_after_cost": 0.01448
+          },
+          "20": {
+            "n_complete": 59,
+            "n_incomplete": 1,
+            "n_closed": 14,
+            "closed_rate": 0.237288,
+            "n_narrowed": 32,
+            "hit_rate": 0.542373,
+            "n_false_positive": 27,
+            "false_positive_rate": 0.457627,
+            "mean_rel": 0.00749,
+            "median_rel": 0.008504,
+            "mean_raw_after_cost": 0.027668
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-11-13",
+            "ticker": "ISCTR",
+            "gap": -0.042693,
+            "group_median_ret": 0.092608,
+            "sector_strong": true,
+            "raw_5d": 0.030844,
+            "rel_5d": -0.023599,
+            "raw_10d": 0.101461,
+            "rel_10d": -0.003045,
+            "raw_20d": 0.129058,
+            "rel_20d": -0.009865
+          },
+          {
+            "date": "2026-01-02",
+            "ticker": "ISCTR",
+            "gap": -0.035071,
+            "group_median_ret": 0.08778,
+            "sector_strong": true,
+            "raw_5d": 0.00417,
+            "rel_5d": 0.022376,
+            "raw_10d": 0.013899,
+            "rel_10d": 0.01255,
+            "raw_20d": 0.170257,
+            "rel_20d": 0.090689
+          },
+          {
+            "date": "2026-03-09",
+            "ticker": "ISCTR",
+            "gap": -0.034291,
+            "group_median_ret": -0.137087,
+            "sector_strong": false,
+            "raw_5d": -0.022373,
+            "rel_5d": -0.003946,
+            "raw_10d": -0.09017,
+            "rel_10d": -0.01017,
+            "raw_20d": -0.003941,
+            "rel_20d": -0.017921
+          },
+          {
+            "date": "2026-06-22",
+            "ticker": "ISCTR",
+            "gap": -0.030569,
+            "group_median_ret": 0.156117,
+            "sector_strong": true,
+            "raw_5d": -0.024374,
+            "rel_5d": 0.019104,
+            "raw_10d": -0.04809,
+            "rel_10d": 0.037625,
+            "raw_20d": -0.139657,
+            "rel_20d": 0.033634
+          },
+          {
+            "date": "2026-08-04",
+            "ticker": "ISCTR",
+            "gap": -0.050598,
+            "group_median_ret": -0.071438,
+            "sector_strong": false,
+            "raw_5d": 0.017828,
+            "rel_5d": -0.000677,
+            "raw_10d": 0.015397,
+            "rel_10d": -0.023693,
+            "raw_20d": 0.035656,
+            "rel_20d": -0.016852
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2026-08-26"
+        ],
+        "warnings": [],
+        "execution": "signal at close t, entry at close t+1, exit h sessions later",
+        "execution_lag": 1,
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:46.058+00:00",
+      "duration_s": 0.0696
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-28T14:48:46.058+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:46.059+00:00",
+      "duration_s": 0.0002
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-28T14:48:46.059+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:46.059+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-28T14:48:46.059+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:46.059+00:00",
+      "duration_s": 0.0
+    },
+    {
+      "name": "check_data_quality",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "state": "RISK_GATE",
+      "source": "harness",
+      "started_at": "2026-11-28T14:48:46.059+00:00",
+      "date_range": {
+        "as_of": "2026-09-10"
+      },
+      "status": "ok",
+      "output": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ],
+        "data_cutoff": "2026-09-10"
+      },
+      "finished_at": "2026-11-28T14:48:46.059+00:00",
+      "duration_s": 0.0
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E2",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E3",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E4",
+      "tool": "check_data_quality",
+      "source": "model",
+      "state": "CHECK_DATA_QUALITY",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E5",
+      "tool": "rank_sector_relative_strength",
+      "source": "model",
+      "state": "RUN_SECTOR_RELATIVE_ANALYSIS",
+      "arguments": {
+        "as_of": "2026-09-10",
+        "peers": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "window": 20
+      },
+      "shown_to_model": {
+        "mode": "peer_group",
+        "as_of": "2026-09-10",
+        "window": 20,
+        "window_start": "2026-08-13",
+        "members": [
+          {
+            "ticker": "YKBNK",
+            "ret_pct": 1.86,
+            "gap_vs_group_median_pct": -1.82,
+            "loo_median_ret_pct": 4.42,
+            "gap_vs_loo_median_pct": -2.56,
+            "rel_xu100_pct": 0.01,
+            "rank_from_bottom": 1
+          },
+          {
+            "ticker": "GARAN",
+            "ret_pct": 2.93,
+            "gap_vs_group_median_pct": -0.74,
+            "loo_median_ret_pct": 4.42,
+            "gap_vs_loo_median_pct": -1.49,
+            "rel_xu100_pct": 1.08,
+            "rank_from_bottom": 2
+          },
+          {
+            "ticker": "AKBNK",
+            "ret_pct": 4.42,
+            "gap_vs_group_median_pct": 0.74,
+            "loo_median_ret_pct": 2.93,
+            "gap_vs_loo_median_pct": 1.49,
+            "rel_xu100_pct": 2.57,
+            "rank_from_bottom": 3
+          },
+          {
+            "ticker": "ISCTR",
+            "ret_pct": 9.83,
+            "gap_vs_group_median_pct": 6.16,
+            "loo_median_ret_pct": 2.93,
+            "gap_vs_loo_median_pct": 6.9,
+            "rel_xu100_pct": 7.98,
+            "rank_from_bottom": 4
+          }
+        ],
+        "group_median_ret_pct": 3.67,
+        "sector_strong": true,
+        "xu100_ret_pct": 1.85,
+        "most_lagging": "YKBNK",
+        "most_lagging_gap_pct": -1.82,
+        "warnings": []
+      }
+    },
+    {
+      "id": "E6",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10",
+        "available": true,
+        "available_from": "2026-07-29",
+        "period_end": "2026-06-30",
+        "fiscal_period": "2026Q2",
+        "revenue_growth_ytd": null,
+        "ebitda_growth_ytd": null,
+        "net_income_growth_ytd_pct": 38.19,
+        "ebitda_margin_change": null,
+        "net_margin_change": null,
+        "roe_chg_pct": -4.16,
+        "net_debt_to_ebitda_chg": null,
+        "current_ratio_chg": null,
+        "revenue_qoq": null,
+        "qoq_mixed_units": true
+      }
+    },
+    {
+      "id": "E7",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10",
+        "available": false
+      }
+    },
+    {
+      "id": "E8",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10",
+        "available": false
+      }
+    },
+    {
+      "id": "E9",
+      "tool": "calculate_fundamental_change",
+      "source": "model",
+      "state": "LOAD_FUNDAMENTALS",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10"
+      },
+      "shown_to_model": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10",
+        "available": false
+      }
+    },
+    {
+      "id": "E10",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "AKBNK"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change_pct": 64.38
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change_pct": 72.86
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.9578,
+            "start_month": "2023-11",
+            "end_value": 31.5019,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d_pct": 1.52,
+            "eur_try_chg_20d_pct": 2.38,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.5019,
+            "cpi_mom": 1.8442,
+            "real_policy_rate": 5.4981
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "AKBNK",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change_pct": 64.38,
+          "stock_pct_change_pct": 117.24,
+          "xu100_pct_change_pct": 88.79,
+          "daily_correlation": -0.0817,
+          "daily_beta_to_usd_try": -1.038,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days_pct": 0.18,
+          "stock_mean_return_on_usd_down_days_pct": -0.01,
+          "share_stock_up_on_usd_up_days_pct": 51.35,
+          "n_usd_up_days_stock_fell": 246,
+          "stock_mean_next_day_return_after_usd_up_pct": 0.26,
+          "share_stock_up_next_day_after_usd_up_pct": 53.77,
+          "n_weeks": 140,
+          "weekly_correlation": -0.2419,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks_pct": 54.47,
+          "share_stock_beat_xu100_in_usd_up_weeks_pct": 46.34
+        }
+      }
+    },
+    {
+      "id": "E11",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "GARAN"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change_pct": 64.38
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change_pct": 72.86
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.9578,
+            "start_month": "2023-11",
+            "end_value": 31.5019,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d_pct": 1.52,
+            "eur_try_chg_20d_pct": 2.38,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.5019,
+            "cpi_mom": 1.8442,
+            "real_policy_rate": 5.4981
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "GARAN",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change_pct": 64.38,
+          "stock_pct_change_pct": 155.71,
+          "xu100_pct_change_pct": 88.79,
+          "daily_correlation": -0.0711,
+          "daily_beta_to_usd_try": -0.7951,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days_pct": 0.19,
+          "stock_mean_return_on_usd_down_days_pct": 0.05,
+          "share_stock_up_on_usd_up_days_pct": 50.97,
+          "n_usd_up_days_stock_fell": 247,
+          "stock_mean_next_day_return_after_usd_up_pct": 0.21,
+          "share_stock_up_next_day_after_usd_up_pct": 52.61,
+          "n_weeks": 140,
+          "weekly_correlation": -0.3044,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks_pct": 52.85,
+          "share_stock_beat_xu100_in_usd_up_weeks_pct": 51.22
+        }
+      }
+    },
+    {
+      "id": "E12",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "YKBNK"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change_pct": 64.38
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change_pct": 72.86
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.9578,
+            "start_month": "2023-11",
+            "end_value": 31.5019,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d_pct": 1.52,
+            "eur_try_chg_20d_pct": 2.38,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.5019,
+            "cpi_mom": 1.8442,
+            "real_policy_rate": 5.4981
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "YKBNK",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change_pct": 64.38,
+          "stock_pct_change_pct": 91.15,
+          "xu100_pct_change_pct": 88.79,
+          "daily_correlation": -0.089,
+          "daily_beta_to_usd_try": -1.1343,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days_pct": 0.14,
+          "stock_mean_return_on_usd_down_days_pct": 0.1,
+          "share_stock_up_on_usd_up_days_pct": 48.65,
+          "n_usd_up_days_stock_fell": 261,
+          "stock_mean_next_day_return_after_usd_up_pct": 0.27,
+          "share_stock_up_next_day_after_usd_up_pct": 52.03,
+          "n_weeks": 140,
+          "weekly_correlation": -0.2697,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks_pct": 53.66,
+          "share_stock_beat_xu100_in_usd_up_weeks_pct": 52.03
+        }
+      }
+    },
+    {
+      "id": "E13",
+      "tool": "get_macro_context",
+      "source": "model",
+      "state": "LOAD_MACRO_CONTEXT",
+      "arguments": {
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "ticker": "ISCTR"
+      },
+      "shown_to_model": {
+        "mode": "period",
+        "start_session": "2024-01-02",
+        "end_session": "2026-09-10",
+        "series": {
+          "usd_try": {
+            "start_value": 29.4382,
+            "end_value": 48.3905,
+            "max": 48.3905,
+            "min": 29.4382,
+            "pct_change_pct": 64.38
+          },
+          "eur_try": {
+            "start_value": 32.5739,
+            "end_value": 56.306,
+            "max": 56.306,
+            "min": 32.4987,
+            "pct_change_pct": 72.86
+          },
+          "policy_rate": {
+            "start_value": 42.5,
+            "end_value": 37.0,
+            "max": 50.0,
+            "min": 37.0,
+            "change_points": -5.5
+          },
+          "fed_upper": {
+            "start_value": 5.5,
+            "end_value": 3.75,
+            "max": 5.5,
+            "min": 3.75,
+            "change_points": -1.75
+          },
+          "cpi_yoy_pct": {
+            "start_value": 61.9578,
+            "start_month": "2023-11",
+            "end_value": 31.5019,
+            "end_month": "2026-08"
+          }
+        },
+        "policy_rate_decisions": [
+          {
+            "effective": "2024-01-26",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2024-03-22",
+            "policy_rate": 50.0
+          },
+          {
+            "effective": "2024-12-27",
+            "policy_rate": 47.5
+          },
+          {
+            "effective": "2025-01-24",
+            "policy_rate": 45.0
+          },
+          {
+            "effective": "2025-03-07",
+            "policy_rate": 42.5
+          },
+          {
+            "effective": "2025-04-18",
+            "policy_rate": 46.0
+          },
+          {
+            "effective": "2025-07-25",
+            "policy_rate": 43.0
+          },
+          {
+            "effective": "2025-09-12",
+            "policy_rate": 40.5
+          },
+          {
+            "effective": "2025-10-24",
+            "policy_rate": 39.5
+          },
+          {
+            "effective": "2025-12-12",
+            "policy_rate": 38.0
+          },
+          {
+            "effective": "2026-01-23",
+            "policy_rate": 37.0
+          }
+        ],
+        "snapshot_at_end": {
+          "as_of": "2026-09-10",
+          "values": {
+            "usd_try": 48.3905,
+            "eur_try": 56.306,
+            "policy_rate": 37.0,
+            "fed_upper": 3.75,
+            "fed_lower": 3.5,
+            "cpi_index": 134.75,
+            "usd_try_chg_20d_pct": 1.52,
+            "eur_try_chg_20d_pct": 2.38,
+            "policy_rate_chg_3m": 0.0,
+            "cpi_yoy": 31.5019,
+            "cpi_mom": 1.8442,
+            "real_policy_rate": 5.4981
+          },
+          "warnings": [],
+          "regime": {
+            "fx_stress": false,
+            "policy_direction": "on_hold",
+            "hard_risk": false
+          }
+        },
+        "warnings": [],
+        "fx_relationship": {
+          "ticker": "ISCTR",
+          "start_session": "2024-01-02",
+          "end_session": "2026-09-10",
+          "n_days": 669,
+          "usd_try_pct_change_pct": 64.38,
+          "stock_pct_change_pct": 59.1,
+          "xu100_pct_change_pct": 88.79,
+          "daily_correlation": -0.1071,
+          "daily_beta_to_usd_try": -1.2287,
+          "n_usd_up_days": 518,
+          "stock_mean_return_on_usd_up_days_pct": 0.12,
+          "stock_mean_return_on_usd_down_days_pct": 0.02,
+          "share_stock_up_on_usd_up_days_pct": 49.42,
+          "n_usd_up_days_stock_fell": 254,
+          "stock_mean_next_day_return_after_usd_up_pct": 0.17,
+          "share_stock_up_next_day_after_usd_up_pct": 52.22,
+          "n_weeks": 140,
+          "weekly_correlation": -0.321,
+          "n_usd_up_weeks": 123,
+          "share_stock_up_in_usd_up_weeks_pct": 56.91,
+          "share_stock_beat_xu100_in_usd_up_weeks_pct": 48.78
+        }
+      }
+    },
+    {
+      "id": "E14",
+      "tool": "run_backtest",
+      "source": "model",
+      "state": "RUN_BACKTEST",
+      "arguments": {
+        "strategy": "catch_up",
+        "peers": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "window": 20,
+        "horizons": [
+          5,
+          10,
+          20
+        ]
+      },
+      "shown_to_model": {
+        "strategy": "catch_up",
+        "members": [
+          "AKBNK",
+          "GARAN",
+          "YKBNK",
+          "ISCTR"
+        ],
+        "ticker": null,
+        "start": "2024-01-01",
+        "end": "2026-09-10",
+        "window": 20,
+        "min_gap_pct": 3.0,
+        "cooldown_sessions": 20,
+        "require_strong_sector": false,
+        "cost_round_trip_pct": 0.5,
+        "n_signals": 60,
+        "horizons": {
+          "5": {
+            "n_complete": 60,
+            "n_incomplete": 0,
+            "n_closed": 6,
+            "closed_rate_pct": 10.0,
+            "n_narrowed": 38,
+            "hit_rate_pct": 63.33,
+            "n_false_positive": 22,
+            "false_positive_rate_pct": 36.67,
+            "mean_rel_pct": 0.63,
+            "median_rel_pct": 0.68,
+            "mean_raw_after_cost_pct": 0.2
+          },
+          "10": {
+            "n_complete": 60,
+            "n_incomplete": 0,
+            "n_closed": 7,
+            "closed_rate_pct": 11.67,
+            "n_narrowed": 35,
+            "hit_rate_pct": 58.33,
+            "n_false_positive": 25,
+            "false_positive_rate_pct": 41.67,
+            "mean_rel_pct": 0.54,
+            "median_rel_pct": 0.63,
+            "mean_raw_after_cost_pct": 1.45
+          },
+          "20": {
+            "n_complete": 59,
+            "n_incomplete": 1,
+            "n_closed": 14,
+            "closed_rate_pct": 23.73,
+            "n_narrowed": 32,
+            "hit_rate_pct": 54.24,
+            "n_false_positive": 27,
+            "false_positive_rate_pct": 45.76,
+            "mean_rel_pct": 0.75,
+            "median_rel_pct": 0.85,
+            "mean_raw_after_cost_pct": 2.77
+          }
+        },
+        "recent_signals": [
+          {
+            "date": "2025-11-13",
+            "ticker": "ISCTR",
+            "gap_pct": -4.27,
+            "group_median_ret_pct": 9.26,
+            "sector_strong": true,
+            "raw_5d_pct": 3.08,
+            "rel_5d_pct": -2.36,
+            "raw_10d_pct": 10.15,
+            "rel_10d_pct": -0.3,
+            "raw_20d_pct": 12.91,
+            "rel_20d_pct": -0.99
+          },
+          {
+            "date": "2026-01-02",
+            "ticker": "ISCTR",
+            "gap_pct": -3.51,
+            "group_median_ret_pct": 8.78,
+            "sector_strong": true,
+            "raw_5d_pct": 0.42,
+            "rel_5d_pct": 2.24,
+            "raw_10d_pct": 1.39,
+            "rel_10d_pct": 1.26,
+            "raw_20d_pct": 17.03,
+            "rel_20d_pct": 9.07
+          },
+          {
+            "date": "2026-03-09",
+            "ticker": "ISCTR",
+            "gap_pct": -3.43,
+            "group_median_ret_pct": -13.71,
+            "sector_strong": false,
+            "raw_5d_pct": -2.24,
+            "rel_5d_pct": -0.39,
+            "raw_10d_pct": -9.02,
+            "rel_10d_pct": -1.02,
+            "raw_20d_pct": -0.39,
+            "rel_20d_pct": -1.79
+          },
+          {
+            "date": "2026-06-22",
+            "ticker": "ISCTR",
+            "gap_pct": -3.06,
+            "group_median_ret_pct": 15.61,
+            "sector_strong": true,
+            "raw_5d_pct": -2.44,
+            "rel_5d_pct": 1.91,
+            "raw_10d_pct": -4.81,
+            "rel_10d_pct": 3.76,
+            "raw_20d_pct": -13.97,
+            "rel_20d_pct": 3.36
+          },
+          {
+            "date": "2026-08-04",
+            "ticker": "ISCTR",
+            "gap_pct": -5.06,
+            "group_median_ret_pct": -7.14,
+            "sector_strong": false,
+            "raw_5d_pct": 1.78,
+            "rel_5d_pct": -0.07,
+            "raw_10d_pct": 1.54,
+            "rel_10d_pct": -2.37,
+            "raw_20d_pct": 3.57,
+            "rel_20d_pct": -1.69
+          }
+        ],
+        "incomplete_signal_dates": [
+          "2026-08-26"
+        ],
+        "warnings": [],
+        "execution_lag": 1
+      }
+    },
+    {
+      "id": "E15",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "AKBNK",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E16",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "GARAN",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E17",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "YKBNK",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    },
+    {
+      "id": "E18",
+      "tool": "check_data_quality",
+      "source": "harness",
+      "state": "RISK_GATE",
+      "arguments": {
+        "ticker": "ISCTR",
+        "as_of": "2026-09-10",
+        "analysis_id": "1c7a079abdb1"
+      },
+      "shown_to_model": {
+        "status": "PASS",
+        "hard_blocks": [],
+        "warnings": [],
+        "checks": [
+          "future_fundamentals",
+          "lookahead_signal",
+          "price_history",
+          "period_alignment",
+          "backtest_timing",
+          "macro",
+          "news",
+          "transcripts",
+          "event_sample",
+          "peer_group"
+        ]
+      }
+    }
+  ],
+  "workflow_states": [
+    "START",
+    "SELECT_UNIVERSE",
+    "LOAD_MARKET_DATA",
+    "CHECK_DATA_QUALITY",
+    "CALCULATE_TECHNICALS",
+    "RUN_SECTOR_RELATIVE_ANALYSIS",
+    "RUN_PATTERN_AND_REVERSAL_ANALYSIS",
+    "LOAD_FUNDAMENTALS",
+    "LOAD_MACRO_CONTEXT",
+    "LOAD_NEWS_AND_SPEECH_CONTEXT",
+    "BUILD_EVIDENCE",
+    "PREVIEW_STRATEGIES",
+    "RUN_BACKTEST",
+    "RISK_GATE",
+    "GENERATE_EXPLANATION",
+    "HUMAN_REVIEW",
+    "LOG_AND_CLOSE"
+  ],
+  "harness_violations": [],
+  "quality_gate": "PASS",
+  "advice_request": false,
+  "certainty_claims": [],
+  "harness_notes": [
+    "[E14] analiz tarihinde ileri getiri penceresi tamamlanmamış sinyaller istatistiğe katılmadı"
+  ],
+  "allowed_states": [
+    "HOLD",
+    "WATCH",
+    "INVESTIGATE",
+    "POTENTIAL_CATCH_UP_CANDIDATE",
+    "REJECT_SIGNAL",
+    "ANALYSIS_UNSAFE"
+  ],
+  "final_answer": "[E5] 2026-09-10 itibarıyla son 20 gün için grubun medyan getirisi %3,67; en çok geride kalan hisse YKBNK: getirisi %1,86, medyana göre farkı -1,82 puan. Grup medyanı pozitif olduğundan sektör güçlü kabul edilebilir. [E14] 2024-01-01 – 2026-09-10 döneminde grupta en az %3 geride kalma koşulunu sağlayan 60 sinyal bulundu. 5 gün: 60 tamamlanmış sinyalden 38 tanesinde fark daraldı (isabet %63,33), 6 tanesinde tamamen kapandı; yanlış pozitif 22 (%36,67), ortalama göreli getiri %0,63. 10 gün: 60 tamamlanmış sinyalden 35 tanesinde fark daraldı (isabet %58,33), 7 tanesinde tamamen kapandı; yanlış pozitif 25 (%41,67), ortalama göreli getiri %0,54. 20 gün: 59 tamamlanmış sinyalden 32 tanesinde fark daraldı (isabet %54,24), 14 tanesinde tamamen kapandı; yanlış pozitif 27 (%45,76), ortalama göreli getiri %0,75. 1 sinyalin ileri getiri penceresi analiz tarihinde tamamlanmadığı için istatistiğe katılmadı. YKBNK için veri setinde temel veri yok; kalıcı/geçici ayrımı temel veriyle yapılamıyor. [E10] 2024-01-02 – 2026-09-10 döneminde USD/TRY %64,38, XU100 %88,79; politika faizi %42,5 seviyesinden %37 olarak geldi; yıllık TÜFE %61,9578 iken %31,5019. Günlük getiriler arasında korelasyon -0,089, haftalık korelasyon -0,2697. Kurun yükseldiği 518 günün 261 tanesinde YKBNK düştü; bu günlerde medyan getiri %0,14. Bu nedenle tarihsel veri destekleyici, ancak korelasyon nedensellik değildir. Veri kalitesi kontrolleri geçti [E1], [E2], [E3]. Son açıklanan veri YKBNK için tamamlanmadığı için yeterli değil; bu bir aday etiketine izin vermez.\nBu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH",
+  "analytical_state": "WATCH",
+  "answer_source": "model",
+  "verification": {
+    "attempts": [
+      {
+        "valid": true,
+        "reasons": [],
+        "action": "WATCH",
+        "numbers_checked": 42,
+        "unsupported_numbers": [],
+        "cited_ids": [
+          "E1",
+          "E10",
+          "E14",
+          "E2",
+          "E3",
+          "E5"
+        ],
+        "unknown_ids": [],
+        "advice_hits": []
+      }
+    ],
+    "final_valid": true
+  },
+  "human_review": {
+    "decision": "PENDING",
+    "reason": "awaiting human reviewer"
+  },
+  "timestamps": {
+    "started_at": "2026-11-28T14:47:45.358+00:00",
+    "finished_at": "2026-11-28T14:50:47.240+00:00"
+  }
+}
