@@ -122,6 +122,8 @@ Optional Hugging Face backend (base model from the local cache + adapter directl
 | Deliverable (section 36) | File |
 |---|---|
 | Final technical report | `reports/final_report.md` (PDF: `reports/final_report.pdf`) |
+| Local fine-tuned model: data, training, runtime, base vs fine-tuned | `reports/local_llm.md`, `reports/local_llm/evaluation.md` |
+| Five announcement questions (full traces) and robustness check | `traces/`, `reports/local_llm/robustness/` |
 | Classroom presentation | `reports/presentation.pdf` |
 | Data dictionary | `reports/data_dictionary.md` |
 | Fundamentals data audit | `reports/fundamentals_audit.md` |
