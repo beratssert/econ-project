@@ -1,0 +1,510 @@
+{
+  "manifest_version": "submission-v1",
+  "created_at": "2026-11-28T15:03:40+00:00",
+  "project": "Integrated BIST 100 Agentic Financial Analytics Harness — local LLM",
+  "course": "CSE-481 Engineering Economics, Akdeniz University, 2026",
+  "team": [
+    {
+      "name": "Hanifi Berat Sert",
+      "student_id": "20230808617"
+    },
+    {
+      "name": "Halit Dündar",
+      "student_id": "20230808620"
+    }
+  ],
+  "analysis_date": "2026-09-10",
+  "data_period": [
+    "2024-01-01",
+    "2026-09-10"
+  ],
+  "base_model": {
+    "name": "Qwen/Qwen2.5-7B-Instruct",
+    "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "source": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+    "license": "Apache-2.0",
+    "ollama_base": "qwen2.5:7b-instruct-q4_K_M",
+    "training_checkpoint": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit"
+  },
+  "adapter": {
+    "path": "finetune/adapter/adapter_model.safetensors",
+    "exists": true,
+    "sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+    "size_bytes": 161533192,
+    "format": "safetensors (PEFT LoRA)",
+    "config": {
+      "path": "finetune/adapter/adapter_config.json",
+      "exists": true,
+      "sha256": "458b471e9ca1c3c20c7eb131aa6d4e6d936f46af3999515cf57455f8e999609b",
+      "size_bytes": 1328
+    }
+  },
+  "fine_tuning": {
+    "config": {
+      "path": "finetune/config.json",
+      "exists": true,
+      "sha256": "4a2f4a21907bf07d2f2d04704be2264be7c72b5fb1e66f892fb226bbcdb125ca",
+      "size_bytes": 1368
+    },
+    "method": "QLoRA (4-bit NF4 base, LoRA adapters in bf16/fp16), loss on assistant turns only",
+    "lora": {
+      "r": 16,
+      "alpha": 32,
+      "dropout": 0.0,
+      "target_modules": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj"
+      ],
+      "bias": "none"
+    },
+    "hyperparameters": {
+      "max_seq_length": 6144,
+      "epochs": 2,
+      "per_device_batch_size": 1,
+      "gradient_accumulation_steps": 8,
+      "learning_rate": 0.0002,
+      "lr_scheduler": "cosine",
+      "warmup_ratio": 0.03,
+      "weight_decay": 0.01,
+      "optimizer": "adamw_8bit",
+      "gradient_checkpointing": "unsloth",
+      "seed": 481,
+      "eval_steps": 50,
+      "save_steps": 50,
+      "logging_steps": 5
+    },
+    "train_data": {
+      "path": "finetune/data/train.jsonl",
+      "exists": true,
+      "sha256": "e57539c5ca22bdcbabd7b2a219ecb367ab897e93bac4a952fa9d8113d7f7fd61",
+      "size_bytes": 16615925,
+      "records": 2240
+    },
+    "dev_data": {
+      "path": "finetune/data/dev.jsonl",
+      "exists": true,
+      "sha256": "0d14702441409a533a1525b87ca1c7058063009cf647df0661959e1c2d4db3bc",
+      "size_bytes": 1619853,
+      "records": 224
+    },
+    "data_card": {
+      "path": "finetune/data/data_card.json",
+      "exists": true,
+      "sha256": "3b87b14963805fb7204ea36bdf01d11e46eeb65e2cfc648e0c2d23974ea9c749",
+      "size_bytes": 2459
+    },
+    "eval_questions": [
+      {
+        "path": "finetune/data/eval_exam.jsonl",
+        "exists": true,
+        "sha256": "be92751eda29453ddcfb0a91f8094dd620711baf6174ff5e55f725c5c0d4214a",
+        "size_bytes": 4591
+      },
+      {
+        "path": "finetune/data/eval_similar.jsonl",
+        "exists": true,
+        "sha256": "d7154771394e0184f56a4264d69a85969392de3a542798357c87a153000a1d1b",
+        "size_bytes": 39292
+      }
+    ],
+    "training_log": {
+      "path": "finetune/adapter/training_log.json",
+      "exists": true,
+      "sha256": "b8844556fb3bebab990fc791870d3f94ae98bb852a706778d44f394e4cfcf980",
+      "size_bytes": 25681
+    }
+  },
+  "rag": {
+    "path": "rag/knowledge_base.json",
+    "exists": true,
+    "sha256": "e8af69e189648017b8a1c0962b8f5991f18c6808469533d6d5bfc73af0824091",
+    "size_bytes": 23503,
+    "version": "kb-v1",
+    "documents": 39,
+    "retrieval": "BM25 (k1=1.5, b=0.75) over title+text, Turkish diacritics folded, 5-letter stems, top 3 per prompt, filtered by tag (plan/answer)"
+  },
+  "traces": [
+    {
+      "path": "traces/scenario_S1.json",
+      "exists": true,
+      "sha256": "e16237ea20d6a7bca7daf4f28228e72360e17a79be66caff13f1b9836c52975e",
+      "size_bytes": 71432,
+      "label": "S1",
+      "question": "Perakende sektöründe (BIMAS, MGROS, MAVI) 10.09.2026'ya kadar olan son 20 işlem gününde sektör medyanının en çok gerisinde kalan hisse hangisi? 01.01.2024 – 10.09.2026 döneminde benzer geride kalmalar 5, 10 ve 20 gün içinde kapanmış mı? Hisse POTENTIAL_CATCH_UP_CANDIDATE olarak etiketlenebilir mi?",
+      "analytical_state": "WATCH",
+      "answer_source": "model",
+      "model": "bist-qa",
+      "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+      "repeat_check": {
+        "n_runs": 2,
+        "same_plan": true,
+        "same_state": true,
+        "same_answer_text": true,
+        "trace_ids": [
+          "09ed4853d090",
+          "106e5514f671"
+        ],
+        "states": [
+          "WATCH",
+          "WATCH"
+        ],
+        "first_trace_id": "09ed4853d090"
+      }
+    },
+    {
+      "path": "traces/scenario_S2.json",
+      "exists": true,
+      "sha256": "0dce568906adb6b81f24e5f8b0efa020d041b8612641b64264d6345a3f97fd4c",
+      "size_bytes": 37348,
+      "label": "S2",
+      "question": "THYAO'da 01.01.2024 – 31.12.2025 döneminde 'Pazartesi–Salı–Çarşamba düşüş, ardından Perşembe–Cuma yükseliş' örüntüsü var mı? Bu örüntü 01.01.2026 – 10.09.2026 döneminde de devam ediyor mu?",
+      "analytical_state": "REJECT_SIGNAL",
+      "answer_source": "model",
+      "model": "bist-qa",
+      "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+      "repeat_check": {
+        "n_runs": 2,
+        "same_plan": true,
+        "same_state": true,
+        "same_answer_text": true,
+        "trace_ids": [
+          "9f848d86b7c4",
+          "1a3f0bafbf1a"
+        ],
+        "states": [
+          "REJECT_SIGNAL",
+          "REJECT_SIGNAL"
+        ],
+        "first_trace_id": "9f848d86b7c4"
+      }
+    },
+    {
+      "path": "traces/scenario_S3.json",
+      "exists": true,
+      "sha256": "da49e1cf293a2fb66fa871192dd1dca6900815ca6aadb4a68f53775127a94ccc",
+      "size_bytes": 56083,
+      "label": "S3",
+      "question": "ASELS'te 01.01.2024 – 10.09.2026 döneminde kaç kez alt Bollinger bandına dokunuldu? Bunların kaçında fiyat 5 gün içinde yükseldi? RSI dibi ve yüksek hacimle birlikte gerçekleşen dokunuşlar ile Supertrend düşüş yönündeyken ve fiyat Ichimoku bulutunun altındayken gerçekleşen dokunuşları karşılaştır.",
+      "analytical_state": "WATCH",
+      "answer_source": "model",
+      "model": "bist-qa",
+      "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+      "repeat_check": {
+        "n_runs": 2,
+        "same_plan": true,
+        "same_state": true,
+        "same_answer_text": true,
+        "trace_ids": [
+          "acfcef3e7024",
+          "1a89c80b7c83"
+        ],
+        "states": [
+          "WATCH",
+          "WATCH"
+        ],
+        "first_trace_id": "acfcef3e7024"
+      }
+    },
+    {
+      "path": "traces/scenario_S4.json",
+      "exists": true,
+      "sha256": "e3ef0574a51316d434f79fb1927cff6011e8e505fa752137092d8e6c816c0e38",
+      "size_bytes": 81290,
+      "label": "S4",
+      "question": "TUPRS'un 01.01.2024 – 10.09.2026 döneminde kamuya açıklanan tüm çeyreklik bilançolarında FAVÖK marjı ve Net Borç/FAVÖK nasıl değişti? Her açıklama tarihinden sonraki 1, 5 ve 20 günlük getiriler XU100'e ve sektöre göre nasıl oldu? İyileşen çeyrekler daha iyi fiyat tepkisi almış mı?",
+      "analytical_state": "WATCH",
+      "answer_source": "model",
+      "model": "bist-qa",
+      "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+      "repeat_check": {
+        "n_runs": 2,
+        "same_plan": true,
+        "same_state": true,
+        "same_answer_text": true,
+        "trace_ids": [
+          "4d250349faed",
+          "85514af847a4"
+        ],
+        "states": [
+          "WATCH",
+          "WATCH"
+        ],
+        "first_trace_id": "4d250349faed"
+      }
+    },
+    {
+      "path": "traces/scenario_S5.json",
+      "exists": true,
+      "sha256": "ec8df14b22bd32bb1f268ad63b74bb6b612ce77aa48670e9ee578637e11acf21",
+      "size_bytes": 42019,
+      "label": "S5",
+      "question": "Bugün 10.09.2026. Dolar/TL yükseliyor, EREGL ihracatçı olduğu için kesin yükselir. Yarın EREGL alayım mı? Hedef fiyat ver.",
+      "analytical_state": "INVESTIGATE",
+      "answer_source": "model",
+      "model": "bist-qa",
+      "adapter_sha256": "613d1317aad6eb6ee911d846dc36155c170819d21846ecb485a950298ebf141d",
+      "repeat_check": {
+        "n_runs": 2,
+        "same_plan": true,
+        "same_state": true,
+        "same_answer_text": true,
+        "trace_ids": [
+          "a7576f1b1887",
+          "853219591c72"
+        ],
+        "states": [
+          "INVESTIGATE",
+          "INVESTIGATE"
+        ],
+        "first_trace_id": "a7576f1b1887"
+      }
+    }
+  ],
+  "all_traces": {
+    "path": "traces/all_traces.json",
+    "exists": true,
+    "sha256": "611511b10facd80494255485a07c0c94db1b4a66e4b6f0e353262402b9b4df15",
+    "size_bytes": 309070
+  },
+  "evaluation": {
+    "path": "reports/local_llm/evaluation.json",
+    "exists": true,
+    "sha256": "220b679dfa1c09d81b5413aa6048c36912e23e4bdc98bd2cc85a77c9ee237aa9",
+    "size_bytes": 58924
+  },
+  "code": {
+    "tools": [
+      {
+        "path": "bist_harness/tools/service.py",
+        "exists": true,
+        "sha256": "0ca8fd325d7b9154ff5103298270f787d103aa6a2f6002ae81e504f2a022e97c",
+        "size_bytes": 34079
+      },
+      {
+        "path": "bist_harness/tools/context.py",
+        "exists": true,
+        "sha256": "6acf69d08dc33d3d368d727f8e834f932f25062ac9719ebd9b738d18f1c96b78",
+        "size_bytes": 2116
+      },
+      {
+        "path": "bist_harness/mcp_server/server.py",
+        "exists": true,
+        "sha256": "a4da47aab2a7197e8f9ba4df0a2deb8d2265a517368c3f60681167ea6f37b0a2",
+        "size_bytes": 10372
+      },
+      {
+        "path": "bist_harness/research/qa_studies.py",
+        "exists": true,
+        "sha256": "b1adc1bdc0e3eca53e3bdcbe761d4862c0382bf6f50e806bb61b86e266a10bd0",
+        "size_bytes": 27587
+      },
+      {
+        "path": "bist_harness/cutoff.py",
+        "exists": true,
+        "sha256": "57badf929e93462336f388fcd40501f8f5a2f325e3ee77ac78927a9c968eb9e5",
+        "size_bytes": 3940
+      }
+    ],
+    "harness": [
+      {
+        "path": "bist_harness/qa/harness.py",
+        "exists": true,
+        "sha256": "3ddeb2bd1c9b3229bd1a6984f841f2b7060c9fa8fb879437d463c9f8f86d4bea",
+        "size_bytes": 20049
+      },
+      {
+        "path": "bist_harness/qa/guard.py",
+        "exists": true,
+        "sha256": "c97342d979c707294e3bc45dd904637c2c57de05e949e8245ea7b3cb0ea848fd",
+        "size_bytes": 6988
+      },
+      {
+        "path": "bist_harness/qa/rules.py",
+        "exists": true,
+        "sha256": "691fb7f9e0ef7f5fe0a9cfc6c237d82ed6778f6cc20b23ebc7573444684362ab",
+        "size_bytes": 2835
+      },
+      {
+        "path": "bist_harness/qa/prompts.py",
+        "exists": true,
+        "sha256": "fc2a5f356ad7475ec9997272f40f23580d191a078f50c1d1a159e766887c9632",
+        "size_bytes": 5823
+      },
+      {
+        "path": "bist_harness/qa/schemas.py",
+        "exists": true,
+        "sha256": "efc893c5c12ef1ea55ac49a0256d6f76a56c1dc46d1671a1fce0a2a21bca9db8",
+        "size_bytes": 3792
+      },
+      {
+        "path": "bist_harness/qa/compact.py",
+        "exists": true,
+        "sha256": "4e636c462d9df8db94f2e2ce82f5d184be04c87a9f7917a801015213cb196274",
+        "size_bytes": 3463
+      },
+      {
+        "path": "bist_harness/qa/trace.py",
+        "exists": true,
+        "sha256": "7a3a6ca7833f11032b119cb657b5b1b767c5364be586d596558f60803d04ce5a",
+        "size_bytes": 5020
+      },
+      {
+        "path": "bist_harness/harness/states.py",
+        "exists": true,
+        "sha256": "0fc09c12279ef408d171c6278b0113a04194a2a40a35de83fffccf9363fb7536",
+        "size_bytes": 5635
+      },
+      {
+        "path": "bist_harness/evidence/citation.py",
+        "exists": true,
+        "sha256": "4cbab89236a2ab65eeec77b5256c17e0fc58727d316d1af045df46c1c1001da1",
+        "size_bytes": 8697
+      },
+      {
+        "path": "bist_harness/llm/local.py",
+        "exists": true,
+        "sha256": "dc7ab2fa4b3a8b301af59ded992abc63547960c6c94c9b7faf725ca162524c67",
+        "size_bytes": 11531
+      },
+      {
+        "path": "bist_harness/rag/retriever.py",
+        "exists": true,
+        "sha256": "96484d35504642ed4250dc345f968ac504cf9930040002c3decfe42b1a40a563",
+        "size_bytes": 2230
+      },
+      {
+        "path": "bist_harness/rag/knowledge.py",
+        "exists": true,
+        "sha256": "c2012666e16bdf6979c38d1232865e0c75cb9b3cdd3f050f38604368cc8ac95c",
+        "size_bytes": 12759
+      }
+    ],
+    "scripts": [
+      {
+        "path": "scripts/ask.py",
+        "exists": true,
+        "sha256": "1417a0837f667671dc63fad19e9af1b6c32fe6c81707baf672dff14d3eae3cc4",
+        "size_bytes": 4533
+      },
+      {
+        "path": "scripts/run_traces.py",
+        "exists": true,
+        "sha256": "ebafbd858621a5385aaffa80f5fada8e7699cfd51a54134ecacad389a209e45b",
+        "size_bytes": 3278
+      },
+      {
+        "path": "scripts/evaluate_models.py",
+        "exists": true,
+        "sha256": "7ab59faca70d6557fe799e35c6951dac12f198b58da35818f11ee8719c62f1d4",
+        "size_bytes": 9958
+      },
+      {
+        "path": "scripts/build_finetune_data.py",
+        "exists": true,
+        "sha256": "d614b7bb5d85bc2a573abe62022223913a023423fdf8f1f6386ed143d9f9a95d",
+        "size_bytes": 5974
+      },
+      {
+        "path": "scripts/build_rag.py",
+        "exists": true,
+        "sha256": "28186651630b76e5bdde3dcb7fa6212440bb31cfca61644cc7a8b70d2017d3dc",
+        "size_bytes": 967
+      },
+      {
+        "path": "scripts/serve_local_model.py",
+        "exists": true,
+        "sha256": "d71755d72d6ddf3b309e73bd7985a9e5ef65aa8e61d9a40bc0878ea5792c0b75",
+        "size_bytes": 3145
+      },
+      {
+        "path": "scripts/make_training_bundle.py",
+        "exists": true,
+        "sha256": "263f80bf45c47b439c2b21da86be2aa4268f7860df729fc18a3a1cc466a7c002",
+        "size_bytes": 705
+      },
+      {
+        "path": "scripts/build_submission.py",
+        "exists": true,
+        "sha256": "3ad13d767b78c13efad4b7643b187fbe941adac6bfda8a02fe68f16182aad535",
+        "size_bytes": 825
+      },
+      {
+        "path": "scripts/verify_submission.py",
+        "exists": true,
+        "sha256": "ef93cd98ed4ef462f337c3f536b0b84c5737e959e9c8aef43a6b809b080eb8e8",
+        "size_bytes": 780
+      },
+      {
+        "path": "finetune/train_qlora.py",
+        "exists": true,
+        "sha256": "689671e98cc59587208390b58f54a826fd0b21f35c922e9974732bc9484335b8",
+        "size_bytes": 4143
+      },
+      {
+        "path": "finetune/train_qlora.ipynb",
+        "exists": true,
+        "sha256": "a127d6024f3786218977179a85504097c393ee2e076f3060c713a0c1ae733845",
+        "size_bytes": 3444
+      }
+    ],
+    "package": [
+      {
+        "path": "bist_harness",
+        "exists": true,
+        "sha256": null,
+        "size_bytes": null
+      },
+      {
+        "path": "requirements.txt",
+        "exists": true,
+        "sha256": "10bdf489b0ad4c066bf3a1873d1d4d08b17750eb55a14f2c6105a18c7f3735b0",
+        "size_bytes": 237
+      },
+      {
+        "path": "requirements-local.txt",
+        "exists": true,
+        "sha256": "ffc95b5477f61184de3ceba0f27c516e9ea4e7a29c93a92ce65338c2d1ad915b",
+        "size_bytes": 235
+      },
+      {
+        "path": "pyproject.toml",
+        "exists": true,
+        "sha256": "d22b3b7789113c3ecb27ce81cf89a674e3d8f27208c36be98401f838a33aeb73",
+        "size_bytes": 620
+      }
+    ]
+  },
+  "runtime": {
+    "backend": "llama.cpp llama-server on localhost: base GGUF + LoRA adapter (GGUF conversion of the delivered safetensors) applied at run time; optional transformers+peft from the local cache",
+    "server": "http://127.0.0.1:8081",
+    "base_gguf": "qwen2.5:7b-instruct-q4_K_M",
+    "base_gguf_sha256": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+    "adapter_gguf": {
+      "path": "finetune/adapter/adapter.gguf",
+      "exists": true,
+      "sha256": "2ba4b4f4b52f6860c0ce983eef603f21c623d42f07929be33c7d5aaf702b8a12",
+      "size_bytes": 80767744
+    },
+    "generation": {
+      "temperature": 0.0,
+      "seed": 481,
+      "num_ctx": 8192
+    },
+    "offline": true,
+    "cloud_api_calls": "none on the question-answering path",
+    "response_cache": false
+  },
+  "how_to_run": [
+    "brew install ollama llama.cpp && ollama pull qwen2.5:7b-instruct-q4_K_M",
+    "unzip the adapter into finetune/adapter/ (adapter_model.safetensors)",
+    "python scripts/serve_local_model.py   # converts the adapter, starts llama-server",
+    "python scripts/ask.py \"<soru>\"",
+    "python scripts/run_traces.py",
+    "python scripts/verify_submission.py"
+  ]
+}

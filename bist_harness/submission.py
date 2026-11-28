@@ -104,6 +104,7 @@ def build_manifest(root: Path, team: list[dict] | None = None) -> dict:
                                "time; optional transformers+peft from the local cache",
                     "server": cfg["llamacpp"]["host"],
                     "base_gguf": cfg["llamacpp"]["base_gguf"],
+                    "base_gguf_sha256": cfg["llamacpp"].get("base_gguf_sha256"),
                     "adapter_gguf": _file(root, cfg["adapter"]["gguf"]),
                     "generation": cfg["generation"], "offline": True,
                     "cloud_api_calls": "none on the question-answering path",

@@ -2,7 +2,7 @@
 # Only the LoRA adapter (safetensors) is delivered; the base model is downloaded separately.
 base_model:
   name: Qwen/Qwen2.5-7B-Instruct
-  revision: main
+  revision: a09a35458c702b33eeacc393d103063234e8bc28   # Hugging Face commit used for the base config
   source: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
   license: Apache-2.0
   ollama_base: qwen2.5:7b-instruct-q4_K_M
@@ -15,6 +15,7 @@ llamacpp:                 # default runtime: base GGUF + LoRA adapter applied at
   model: bist-qa
   host: http://127.0.0.1:8081
   base_gguf: qwen2.5:7b-instruct-q4_K_M   # the Ollama-downloaded GGUF of the base model
+  base_gguf_sha256: 2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730
 ollama:                   # base model only (Ollama 0.40 no longer loads LoRA adapters)
   base_only_model: qwen2.5:7b-instruct-q4_K_M
   host: http://127.0.0.1:11434
