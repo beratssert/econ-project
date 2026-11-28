@@ -79,7 +79,7 @@ Training loss fell from 0.65 to below 0.001; validation loss fell from 0.0139 (s
 0.0036–0.0040 from step 200 onwards and did not rise, so there is no sign of harmful
 overfitting on held-out records, although the second epoch mostly memorises the template style
 (training loss ≪ validation loss). The adapter is `finetune/adapter/adapter_model.safetensors`
-(167 MB, SHA-256 in `submission.json`).
+(161.5 MB, SHA-256 in `submission.json`).
 
 ## 4. Running the model locally
 
