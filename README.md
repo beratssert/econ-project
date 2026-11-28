@@ -101,6 +101,10 @@ python3.11 -m venv ~/llama.cpp/.venv
 .venv/bin/python scripts/build_submission.py && .venv/bin/python scripts/verify_submission.py
 ```
 
+The delivered system needs only `requirements.txt` and calls no cloud API. Gemini
+(`requirements-experiments.txt`, `GEMINI_*` in `.env`) is used only to reproduce the earlier
+harness experiments A–E and the decision-log demo; the local model replaces it.
+
 Ollama 0.40 no longer loads LoRA adapters, so llama.cpp applies the delivered adapter at run time
 on the base GGUF that Ollama downloaded; `--backend ollama` still runs the base model alone.
 

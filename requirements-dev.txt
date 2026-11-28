@@ -1,4 +1,5 @@
 -r requirements.txt
+-r requirements-experiments.txt  # the earlier Gemini experiments are still tested
 pytest==9.1.1
 ruff==0.17.1
 ta==0.11.0

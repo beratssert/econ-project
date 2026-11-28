@@ -1,6 +1,6 @@
 {
   "manifest_version": "submission-v1",
-  "created_at": "2026-11-28T15:03:40+00:00",
+  "created_at": "2026-11-28T15:17:39+00:00",
   "project": "Integrated BIST 100 Agentic Financial Analytics Harness — local LLM",
   "course": "CSE-481 Engineering Economics, Akdeniz University, 2026",
   "team": [
@@ -462,14 +462,20 @@
       {
         "path": "requirements.txt",
         "exists": true,
-        "sha256": "10bdf489b0ad4c066bf3a1873d1d4d08b17750eb55a14f2c6105a18c7f3735b0",
-        "size_bytes": 237
+        "sha256": "e0fdf91784ddad39597bc194e787a2c73cd31810f67a39fb7785630dcbade30d",
+        "size_bytes": 216
       },
       {
         "path": "requirements-local.txt",
         "exists": true,
         "sha256": "ffc95b5477f61184de3ceba0f27c516e9ea4e7a29c93a92ce65338c2d1ad915b",
         "size_bytes": 235
+      },
+      {
+        "path": "requirements-experiments.txt",
+        "exists": true,
+        "sha256": "4738251452a20c4f63691a31eff272c97f17f5fc3e00433db6f8cf59830edf9f",
+        "size_bytes": 282
       },
       {
         "path": "pyproject.toml",

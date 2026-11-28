@@ -56,3 +56,10 @@ def test_fallback_is_always_labelled():
     text, action = template_answer(run, "test")
     assert text.startswith("[ŞABLON YANIT — model çıktısı değildir")
     assert action == "INVESTIGATE"
+
+
+def test_delivered_requirements_have_no_cloud_sdk():
+    req = (ROOT / "requirements.txt").read_text().lower()
+    for sdk in ("google-genai", "openai", "anthropic", "google-generativeai"):
+        assert sdk not in req
+    assert "google-genai" in (ROOT / "requirements-experiments.txt").read_text()

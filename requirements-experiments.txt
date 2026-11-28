@@ -1,0 +1,4 @@
+# Earlier stage only: the Gemini-based harness experiments A-E and the decision-log demo
+# (reports/experiments/, reports/decision_log_replay_demo.md). The delivered local system
+# (scripts/ask.py, scripts/run_traces.py) does not use it and calls no cloud API.
+google-genai==2.31.0

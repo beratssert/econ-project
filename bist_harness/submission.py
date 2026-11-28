@@ -30,6 +30,7 @@ CODE = {
                 "scripts/build_submission.py", "scripts/verify_submission.py",
                 "finetune/train_qlora.py", "finetune/train_qlora.ipynb"],
     "package": ["bist_harness", "requirements.txt", "requirements-local.txt",
+                "requirements-experiments.txt",
                 "pyproject.toml"],
 }
 CLOUD_MARKERS = ("GeminiClient", "google.genai", "import openai", "import anthropic",
