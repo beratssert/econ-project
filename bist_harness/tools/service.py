@@ -255,6 +255,11 @@ class ToolService:
                 for k, r in enumerate(rows, 1):
                     r["rank"] = k
                 out["ranking"] = rows
+                peer_ret = [r["total_return"] for r in rows
+                            if r["ticker"] != ticker and r["total_return"] is not None]
+                if peer_ret and out.get("total_return") is not None:
+                    out["excess_vs_peer_median"] = round(
+                        float(out["total_return"] - np.median(peer_ret)), 6)
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
         return out

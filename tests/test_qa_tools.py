@@ -228,6 +228,9 @@ def test_period_stats_mode_and_ranking(svc):
     ranks = out["ranking"]
     assert [r["rank"] for r in ranks] == [1, 2, 3]
     assert ranks[0]["total_return"] >= ranks[-1]["total_return"]
+    peers = sorted(r["total_return"] for r in ranks if r["ticker"] != "AKBNK")
+    assert out["excess_vs_peer_median"] == pytest.approx(
+        out["total_return"] - sum(peers) / 2, abs=1e-5)
     plain = svc.call("get_stock_history", ticker="AKBNK", start="2024-01-01", end=CUT)
     assert "mode" not in plain  # the default output is unchanged
 
