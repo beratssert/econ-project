@@ -41,6 +41,7 @@ from bist_harness.features.engineering import wide_sector_features
 from bist_harness.indicators.support_resistance import find_support_resistance as sr_zones
 from bist_harness.pipeline import ResearchDataset
 from bist_harness.quality.gate import FundamentalUse, GateInput, check_data_quality
+from bist_harness.research import qa_scans
 from bist_harness.research.calendar_patterns import daily_returns
 from bist_harness.research.calendar_patterns import test_weekday_pattern as weekday_stats
 from bist_harness.research.fundamental_reaction import composite_fundamental_score
@@ -75,6 +76,8 @@ CHANGE_FIELDS = ["fiscal_period", "revenue_growth_ytd", "ebitda_growth_ytd",
 
 
 DATE_ARGS = ("as_of", "start", "end", "is_start", "is_end", "oos_start", "oos_end")
+SCAN_EVENT_TYPES = ("condition_scan", "bb_squeeze", "rsi_bearish_divergence",
+                    "rsi_bullish_divergence")
 
 
 class ToolError(ValueError):
@@ -184,7 +187,24 @@ class ToolService:
         return sub.iloc[-1]
 
     # ------------------------------------------------------------------ market data
-    def get_stock_history(self, ticker: str, start: str, end: str) -> dict:
+    def _scan_frame(self, ticker: str, as_of=None) -> pd.DataFrame:
+        df = qa_scans.frame(self._ticker(ticker), self.ds.indicators(ticker))
+        return df.loc[: self._ts(as_of)] if as_of is not None else df
+
+    def _check_periods(self, periods: list[dict] | None, what: str) -> None:
+        """Dates inside list arguments (periods / segments) obey the same cut-off rules."""
+        for p in periods or []:
+            if not isinstance(p, dict) or not {"start", "end"} <= set(p):
+                raise ToolError(f"{what} items need start and end, e.g. "
+                                '{"name": "IS", "start": "2024-01-01", "end": "2025-12-31"}')
+            self._check_dates({"start": p["start"], "end": p["end"]})
+            if self._ts(p["start"]) > self._ts(p["end"]):
+                raise ToolError(f"{what} {p}: start is after end")
+
+    def get_stock_history(self, ticker: str, start: str, end: str, stats: bool = False,
+                          benchmark: str | None = None, peers: list[str] | None = None) -> dict:
+        if stats or benchmark or peers:
+            return self._period_stats(ticker, start, end, benchmark, peers)
         df = self._ticker(ticker).loc[start:end]
         meta = df.attrs.get("metadata", {})
         return {"ticker": ticker, "rows": len(df),
@@ -197,6 +217,34 @@ class ToolService:
                 "freeze_date": meta.get("freeze_date"),
                 "repairs": df.attrs.get("cleaning", {}).get("corporate_action_repairs", []),
                 "tail": df.tail(5).reset_index().to_dict("records")}
+
+    def _period_stats(self, ticker: str, start: str, end: str, benchmark: str | None,
+                      peers: list[str] | None) -> dict:
+        bench = None
+        if benchmark:
+            if benchmark not in ("XU100", "XU100.IS"):
+                raise ToolError("benchmark must be XU100")
+            bench = self.ds.benchmark["adj_close"]
+        try:
+            out = {"ticker": ticker, "mode": "period_stats",
+                   **qa_scans.period_stats(self._scan_frame(ticker), start, end, bench)}
+            if peers:
+                rows = []
+                for t in dict.fromkeys([ticker, *peers]):
+                    st = qa_scans.period_stats(self._scan_frame(t), start, end, bench)
+                    rows.append({"ticker": t, "total_return": st["total_return"],
+                                 "max_drawdown": st["max_drawdown"],
+                                 "high_date": st["high_date"], "low_date": st["low_date"],
+                                 "excess_return": (st.get("benchmark") or {}).get(
+                                     "excess_return")})
+                rows.sort(key=lambda r: -(r["total_return"] if r["total_return"] is not None
+                                          else -math.inf))
+                for k, r in enumerate(rows, 1):
+                    r["rank"] = k
+                out["ranking"] = rows
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return out
 
     def get_index_history(self, index: str, start: str, end: str) -> dict:
         if index not in ("XU100", "XU100.IS"):
@@ -229,7 +277,14 @@ class ToolService:
     def detect_reversal_events(self, ticker: str, event_type: str, as_of: str,
                                horizon: int = 5, start: str | None = None,
                                end: str | None = None, horizons: list[int] | None = None,
-                               condition_sets: list[list[str]] | None = None) -> dict:
+                               condition_sets: list[list[str]] | None = None,
+                               rules: list[str] | None = None,
+                               segments: list[dict] | None = None,
+                               direction: str = "up", pivot: int = 5,
+                               squeeze_pct: float = 10.0) -> dict:
+        if event_type in SCAN_EVENT_TYPES:
+            return self._scan(ticker, event_type, as_of, start, end, horizons, rules,
+                              segments, direction, pivot, squeeze_pct)
         if event_type not in EVENT_DIRECTION:
             raise ToolError(f"unknown event type {event_type}")
         if start is not None:
@@ -284,6 +339,28 @@ class ToolService:
         if self._sector_wide is None:
             self._sector_wide = wide_sector_features(self.ds.sector_features())
         return self._sector_wide
+
+    def _scan(self, ticker, event_type, as_of, start, end, horizons, rules, segments,
+              direction, pivot, squeeze_pct) -> dict:
+        if start is None:
+            raise ToolError(f"{event_type} needs start (and optionally end)")
+        self._check_periods(segments, "segments")
+        df = self._scan_frame(ticker, as_of)  # point in time: nothing after as_of
+        last = min(self._ts(end or as_of), df.index[-1])
+        hz = tuple(sorted(set(horizons or (5, 10, 20))))
+        try:
+            if event_type == "condition_scan":
+                out = qa_scans.condition_scan(df, list(rules or []), start, last, hz,
+                                              segments, direction)
+            elif event_type == "bb_squeeze":
+                out = qa_scans.squeeze_study(df, start, last, squeeze_pct, horizons=hz)
+            else:
+                out = qa_scans.rsi_divergence_scan(
+                    df, start, last, "bearish" if "bearish" in event_type else "bullish",
+                    pivot=pivot, horizons=hz)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return {"ticker": ticker, "mode": event_type, "as_of": df.index[-1], **out}
 
     def _session_pos(self, sessions: pd.DatetimeIndex, as_of) -> int:
         pos = sessions.searchsorted(self._ts(as_of), side="right") - 1
@@ -525,12 +602,30 @@ class ToolService:
                      strategy: str | None = None, peers: list[str] | None = None,
                      ticker: str | None = None, window: int = 20,
                      horizons: list[int] | None = None, min_gap: float = 0.03,
-                     require_strong_sector: bool = False) -> dict:
+                     require_strong_sector: bool = False,
+                     entry_rules: list[str] | None = None,
+                     exit_rules: list[str] | None = None, hold_days: int | None = None,
+                     periods: list[dict] | None = None) -> dict:
         if start is None or end is None:
             raise ToolError("start and end are required")
+        if strategy == "rule":
+            if not ticker:
+                raise ToolError("strategy='rule' needs `ticker`")
+            if not entry_rules:
+                raise ToolError("strategy='rule' needs `entry_rules`; " + qa_scans.RULE_HELP)
+            self._check_periods(periods, "periods")
+            per = periods or [{"name": "full", "start": start, "end": end}]
+            cost = BacktestConfig().costs.per_side
+            try:
+                out = qa_scans.rule_backtest(self._scan_frame(ticker, end), list(entry_rules),
+                                             per, list(exit_rules or []) or None, hold_days,
+                                             cost)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            return {"strategy": "rule", "ticker": ticker, **out}
         if strategy is not None:
             if strategy != "catch_up":
-                raise ToolError(f"unknown strategy {strategy}; expected 'catch_up'")
+                raise ToolError(f"unknown strategy {strategy}; expected 'catch_up' or 'rule'")
             members = list(dict.fromkeys([*(peers or []), *([ticker] if ticker else [])]))
             if len(members) < 2:
                 if ticker and ticker in self.ds.peer_groups:

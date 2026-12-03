@@ -189,9 +189,12 @@ def test_mcp_publishes_question_answering_parameters(svc):
     schemas, res = asyncio.run(run())
     expect = {
         "rank_sector_relative_strength": {"peers", "window", "as_of"},
-        "run_backtest": {"strategy", "peers", "horizons", "min_gap"},
+        "run_backtest": {"strategy", "peers", "horizons", "min_gap", "entry_rules",
+                         "exit_rules", "hold_days", "periods"},
+        "get_stock_history": {"stats", "benchmark", "peers"},
         "test_weekday_pattern": {"condition_days", "outcome_days", "oos_start", "oos_end"},
-        "detect_reversal_events": {"start", "end", "horizons", "condition_sets"},
+        "detect_reversal_events": {"start", "end", "horizons", "condition_sets", "rules",
+                                   "segments", "direction", "pivot", "squeeze_pct"},
         "get_fundamental_metrics": {"start", "end"},
         "calculate_fundamental_change": {"start", "end", "include_price_reaction"},
         "get_macro_context": {"start", "end", "ticker"},
@@ -208,3 +211,55 @@ def test_gate_reads_period_reversal_counts(svc):
              as_of=CUT, start="2024-01-01")
     gate = svc.call("check_data_quality", ticker="THYAO", as_of=CUT, analysis_id=aid)
     assert gate["status"] in ("PASS", "PASS_WITH_WARNINGS", "INVESTIGATE")
+
+
+def test_period_stats_mode_and_ranking(svc):
+    out = svc.call("get_stock_history", ticker="AKBNK", start="2024-01-01", end=CUT,
+                   benchmark="XU100", peers=["GARAN", "ISCTR"])
+    assert out["mode"] == "period_stats" and out["max_drawdown"] <= 0
+    assert "excess_return" in out["benchmark"]
+    ranks = out["ranking"]
+    assert [r["rank"] for r in ranks] == [1, 2, 3]
+    assert ranks[0]["total_return"] >= ranks[-1]["total_return"]
+    plain = svc.call("get_stock_history", ticker="AKBNK", start="2024-01-01", end=CUT)
+    assert "mode" not in plain  # the default output is unchanged
+
+
+def test_condition_scan_mode_is_point_in_time(svc):
+    out = svc.call("detect_reversal_events", ticker="THYAO", event_type="condition_scan",
+                   as_of="2025-06-30", start="2024-01-01", rules=["rsi_below_40"],
+                   horizons=[20], segments=[{"name": "a", "start": "2024-01-01",
+                                             "end": "2024-12-31"}])
+    assert out["mode"] == "condition_scan" and out["as_of"] <= "2025-06-30"
+    assert all(e["date"] <= "2025-06-30" for e in out["events"])
+    assert out["segments"][0]["name"] == "a"
+    with pytest.raises(ToolError, match="after the analysis date"):
+        svc.call("detect_reversal_events", ticker="THYAO", event_type="condition_scan",
+                 as_of=CUT, start="2024-01-01", rules=["rsi_below_40"],
+                 segments=[{"start": "2026-01-01", "end": "2026-12-31"}])
+    with pytest.raises(ToolError, match="unknown rule"):
+        svc.call("detect_reversal_events", ticker="THYAO", event_type="condition_scan",
+                 as_of=CUT, start="2024-01-01", rules=["rsi_under_30"])
+
+
+def test_squeeze_and_divergence_modes(svc):
+    sq = svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_squeeze",
+                  as_of=CUT, start="2025-01-01")
+    assert sq["mode"] == "bb_squeeze" and "bandwidth_threshold" in sq
+    dv = svc.call("detect_reversal_events", ticker="THYAO",
+                  event_type="rsi_bearish_divergence", as_of=CUT, start="2024-01-01")
+    assert dv["kind"] == "bearish" and isinstance(dv["pivots"], list)
+
+
+def test_rule_backtest_mode(svc):
+    out = svc.call("run_backtest", strategy="rule", ticker="THYAO", start="2024-01-01",
+                   end=CUT, entry_rules=["rsi_below_40"], hold_days=5,
+                   periods=[{"name": "IS", "start": "2024-01-01", "end": "2025-06-30"},
+                            {"name": "OOS", "start": "2025-07-01", "end": CUT}])
+    assert [p["name"] for p in out["periods"]] == ["IS", "OOS"]
+    assert out["cost_per_side"] > 0
+    for p in out["periods"]:
+        assert "buy_and_hold_return" in p and p["n_trades"] >= 0
+    with pytest.raises(ToolError, match="needs `ticker`"):
+        svc.call("run_backtest", strategy="rule", start="2024-01-01", end=CUT,
+                 entry_rules=["rsi_below_40"], hold_days=5)

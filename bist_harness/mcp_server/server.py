@@ -13,9 +13,10 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 from bist_harness.events.reversal import EVENT_DIRECTION
-from bist_harness.tools.service import ToolService
+from bist_harness.tools.service import SCAN_EVENT_TYPES, ToolService
 
-EventType = Literal[tuple(EVENT_DIRECTION)]  # published as an enum in the tool schema
+# published as an enum in the tool schema: technical events plus the scan modes
+EventType = Literal[tuple(EVENT_DIRECTION) + SCAN_EVENT_TYPES]
 
 INSTRUCTIONS = (
     "Deterministic BIST 100 research tools for an educational harness. Tools calculate; they "
@@ -26,11 +27,17 @@ INSTRUCTIONS = (
 def build_server(service: ToolService) -> MCPServer:
     server = MCPServer("bist-harness", instructions=INSTRUCTIONS, version="1.0")
 
-    @server.tool(description="OHLCV summary and data-version metadata for a BIST ticker.")
-    def get_stock_history(ticker: str, start: str, end: str,
+    @server.tool(description="OHLCV summary and data-version metadata for a BIST ticker; with "
+                 "stats=true, period statistics for [start, end]: total return, maximum "
+                 "drawdown with its peak/trough dates, high/low dates, the rally from the low "
+                 "(return, sessions), RSI/%B/volume ratio at the high, RSI max/min; "
+                 "benchmark='XU100' adds the index return and the excess (abnormal) return; "
+                 "`peers` ranks the ticker and peers by total return.")
+    def get_stock_history(ticker: str, start: str, end: str, stats: bool = False,
+                          benchmark: str | None = None, peers: list[str] | None = None,
                           analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("get_stock_history", analysis_id, ticker=ticker, start=start,
-                            end=end)
+                            end=end, stats=stats, benchmark=benchmark, peers=peers)
 
     @server.tool(description="Benchmark (XU100) or sector index summary for a period.")
     def get_index_history(index: str, start: str, end: str,
@@ -46,15 +53,28 @@ def build_server(service: ToolService) -> MCPServer:
                  "with start/end, counts the events in that period with success/failure and "
                  "strength over `horizons` (1/3/5/10) for all events and for each set of "
                  "combined conditions (e.g. [['rsi_local_trough','volume_high'], "
-                 "['supertrend_bearish','below_cloud']]).")
+                 "['supertrend_bearish','below_cloud']]). Scan modes (event_type): "
+                 "'condition_scan' lists the days where all `rules` hold (e.g. ['rsi_below_30',"
+                 "'low_below_bb_lower'], ['rsi_above_80']) merged into dated events with "
+                 "forward returns over `horizons` (1-60) and per `segments` "
+                 "[{name,start,end}]; 'bb_squeeze' finds the narrowest Bollinger bandwidth "
+                 "periods and the breakout after each (direction, false breakout, returns); "
+                 "'rsi_bearish_divergence' / 'rsi_bullish_divergence' list pivot-based RSI "
+                 "divergence candidates and the pivots.")
     def detect_reversal_events(ticker: str, event_type: EventType, as_of: str, horizon: int = 5,
                                start: str | None = None, end: str | None = None,
                                horizons: list[int] | None = None,
                                condition_sets: list[list[str]] | None = None,
+                               rules: list[str] | None = None,
+                               segments: list[dict[str, str]] | None = None,
+                               direction: str = "up", pivot: int = 5,
+                               squeeze_pct: float = 10.0,
                                analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("detect_reversal_events", analysis_id, ticker=ticker,
                             event_type=event_type, as_of=as_of, horizon=horizon, start=start,
-                            end=end, horizons=horizons, condition_sets=condition_sets)
+                            end=end, horizons=horizons, condition_sets=condition_sets,
+                            rules=rules, segments=segments, direction=direction, pivot=pivot,
+                            squeeze_pct=squeeze_pct)
 
     @server.tool(description="Support/resistance zones from confirmed pivots.")
     def find_support_resistance(ticker: str, as_of: str, tolerance_atr: float = 0.5,
@@ -127,17 +147,27 @@ def build_server(service: ToolService) -> MCPServer:
 
     @server.tool(description="Backtest a strategy variant (A-D) with t+1 execution and costs; "
                  "with strategy='catch_up' and `peers`, test whether past laggards of the group "
-                 "closed their gap within `horizons` sessions (hit rate, false positives).")
+                 "closed their gap within `horizons` sessions (hit rate, false positives); "
+                 "with strategy='rule', a long-only rule on `ticker`: `entry_rules` (all true "
+                 "at the close -> buy next open), exit after `hold_days` and/or when "
+                 "`exit_rules` hold (sell next open), costs on each side, run per `periods` "
+                 "[{name,start,end}] (e.g. in-sample / out-of-sample) with trades, win rate, "
+                 "net return, Sharpe, max drawdown, buy-and-hold and the best trade's share.")
     def run_backtest(start: str, end: str, variant: str | None = None,
                      tickers: list[str] | None = None, strategy: str | None = None,
                      peers: list[str] | None = None, ticker: str | None = None,
                      window: int = 20, horizons: list[int] | None = None,
                      min_gap: float = 0.03, require_strong_sector: bool = False,
+                     entry_rules: list[str] | None = None,
+                     exit_rules: list[str] | None = None, hold_days: int | None = None,
+                     periods: list[dict[str, str]] | None = None,
                      analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("run_backtest", analysis_id, variant=variant, start=start, end=end,
                             tickers=tickers, strategy=strategy, peers=peers, ticker=ticker,
                             window=window, horizons=horizons, min_gap=min_gap,
-                            require_strong_sector=require_strong_sector)
+                            require_strong_sector=require_strong_sector,
+                            entry_rules=entry_rules, exit_rules=exit_rules,
+                            hold_days=hold_days, periods=periods)
 
     @server.tool(description="Risk and data-quality gate for the analysis bundle.")
     def check_data_quality(ticker: str, as_of: str, requires_fundamentals: bool = False,
