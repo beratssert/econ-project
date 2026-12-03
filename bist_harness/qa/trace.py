@@ -70,6 +70,7 @@ def build_trace(run, model_info: dict, analysis_date: str, scenario_label: str |
         "advice_request": run.advice_request,
         "certainty_claims": run.certainty_claims,
         "harness_notes": run.notes,
+        "question_coverage": getattr(run, "coverage", []),
         "allowed_states": run.allowed_actions,
         "final_answer": run.answer,
         "analytical_state": run.action,

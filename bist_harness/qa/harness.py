@@ -89,6 +89,7 @@ class QARun:
     verification: dict = field(default_factory=dict)
     retrieval: list[dict] = field(default_factory=list)
     human_review: dict = field(default_factory=dict)
+    coverage: list[dict] = field(default_factory=list)
     finished_at: str | None = None
 
 
@@ -327,11 +328,25 @@ class QAHarness:
         run.verification = {"attempts": attempts, "final_valid": False}
 
 
+    def _apply_coverage(self, run: QARun) -> None:
+        """Name the parts of the question that no tool output supports (see qa.coverage).
+        Added by the harness after verification, so the model's text is unchanged."""
+        from bist_harness.qa.coverage import Item, missing_note, requirements
+
+        items = [Item(e.tool, e.arguments, e.output) for e in run.evidence]
+        tickers = list(getattr(getattr(self.service, "ds", None), "prices", {}) or [])
+        reqs = requirements(run.question, items, tickers)
+        run.coverage = [{"part": r.key, "label": r.label, "covered": r.covered} for r in reqs]
+        note = missing_note(reqs)
+        if note and run.answer:
+            run.answer = insert_before_state_line(run.answer, note)
+
     def ask(self, question: str, reviewer=None) -> QARun:
         """Full run: plan, tools, evidence, verified answer, human review, close."""
         run = self.plan_and_execute(question)
         sm = self._machines.pop(run.analysis_id)
         self._answer(run)
+        self._apply_coverage(run)
         if not run.aborted:
             sm.advance(State.GENERATE_EXPLANATION)
             sm.advance(State.HUMAN_REVIEW)
@@ -412,6 +427,14 @@ def verify_answer(text: str, run: QARun) -> dict:
             "unsupported_numbers": [m.raw for m in check.unsupported],
             "cited_ids": sorted(check.cited_ids), "unknown_ids": sorted(check.unknown_ids),
             "advice_hits": advice}
+
+
+def insert_before_state_line(answer: str, note: str) -> str:
+    """Put a harness note above the final 'Analitik durum: X' line (kept last)."""
+    lines = answer.rstrip().split("\n")
+    if lines and lines[-1].strip().startswith("Analitik durum:"):
+        return "\n".join(lines[:-1] + [note, lines[-1]])
+    return answer.rstrip() + "\n" + note
 
 
 def template_answer(run: QARun, reason: str) -> tuple[str, str]:

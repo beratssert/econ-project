@@ -198,3 +198,18 @@ def test_trace_has_every_required_field(svc, tmp_path):
     broken["generation"] = {"temperature": None, "seed": 1}
     errs = validate_trace(broken)
     assert "missing final_answer" in errs and "generation.temperature missing" in errs
+
+
+def test_uncovered_question_parts_are_named_in_the_answer(svc):
+    def answer(user, last, n):
+        gap = _gap_pct(user)
+        return (f"Grupta en çok geride kalan hissenin medyana farkı %{gap} [E1]. "
+                "Bu çıktı yatırım tavsiyesi değildir; geçmiş veriler gelecekteki getiriyi "
+                "garanti etmez.\nAnalitik durum: WATCH")
+    q = "Bankalarda geride kalan hangisi ve sonraki 20 işlem günündeki anormal getirisi ne?"
+    run = QAHarness(svc, scripted(GOOD, answer), CUT).ask(q)
+    assert run.answer_source == "model"
+    labels = {c["part"]: c["covered"] for c in run.coverage}
+    assert labels.get("abnormal") is False
+    lines = run.answer.splitlines()
+    assert lines[-1] == "Analitik durum: WATCH" and "kanıt yok" in lines[-2]
