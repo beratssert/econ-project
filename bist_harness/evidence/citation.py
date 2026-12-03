@@ -49,7 +49,7 @@ SKIP_RES = [
                re.IGNORECASE),
     re.compile(r"\bBIST\s*100\b", re.IGNORECASE),
     # indicator windows ("200 günlük SMA", "200-day", "SMA 200") are labels, not claims
-    re.compile(r"\b\d+\s*(?:günlük|-day|day)\b", re.IGNORECASE),
+    re.compile(r"\b\d+\s*(?:günl[üu][kğ]\w*|-day|day)\b", re.IGNORECASE),
     re.compile(r"\b(?:SMA|EMA)\s+(?:5|10|20|50|100|200)\b(?![.,]\d)", re.IGNORECASE),
 ]
 

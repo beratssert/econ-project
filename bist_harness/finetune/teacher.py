@@ -345,8 +345,12 @@ def compose(run: QARun, item: Item, rng: random.Random) -> str:
     if run.allowed_actions == ["ANALYSIS_UNSAFE"]:
         body, action = ("Kalite kapısı analizi güvensiz buldu; sonuç çıkarılmadı. "
                         + gate_sentence(run)), "ANALYSIS_UNSAFE"
-    else:
+    elif item.scenario in ANSWERERS and not item.meta.get("momentum"):
         body, action = ANSWERERS[item.scenario](run, item, rng)
+    else:
+        from bist_harness.finetune.teacher_v2 import answer_v2
+
+        body, action = answer_v2(run, item, rng)
     return f"{body}\n{DISCLAIMER_TR}\nAnalitik durum: {action}"
 
 

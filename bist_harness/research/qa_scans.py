@@ -326,8 +326,9 @@ def rule_backtest(df: pd.DataFrame, entry_rules: list[str], periods: list[dict],
             logs = np.log1p(net_rets)
             best = int(np.argmax(net_rets))
             res["best_trade"] = trades[best]
+            # the share is only meaningful when the period made money overall
             res["best_trade_share_of_log_return"] = _f(logs[best] / logs.sum(), 4) \
-                if logs.sum() != 0 else None
+                if logs.sum() > 0 else None
             res["total_return_without_best_trade"] = _f(
                 float(np.prod([1 + r for k, r in enumerate(net_rets) if k != best]) - 1))
         if len(trades) < 10:

@@ -1,5 +1,5 @@
 {
-  "prompt_version": "qa-v1",
+  "prompt_version": "qa-v2",
   "knowledge_base": "kb-v1",
   "analysis_date": "2026-09-10",
   "seeds": {
@@ -8,81 +8,100 @@
     "eval_similar": 3
   },
   "generator_counts": {
-    "catch_up": 260,
-    "weekday_pattern": 200,
-    "technical_reversal": 260,
-    "fundamental_reaction": 180,
-    "macro_advice": 140,
-    "macro": 80
+    "catch_up": 200,
+    "weekday_pattern": 160,
+    "technical_reversal": 200,
+    "fundamental_reaction": 140,
+    "macro_advice": 110,
+    "macro": 70,
+    "period_stats": 150,
+    "condition_scan": 210,
+    "rule_backtest": 120,
+    "squeeze": 60,
+    "divergence": 60,
+    "earnings_momentum": 60
   },
   "method": "Questions from Turkish templates with sampled tickers, sectors, dates, windows, patterns, events and conditions. The gold plan is run by the real harness on data cut at the analysis date; the target answer is written by deterministic templates from the compact tool outputs and must pass the same numeric/citation/advice/state verifier as a model answer. One chat record per model call (plan, answer). No cloud model.",
-  "exclusions": "the five announcement questions' parameter combinations (5) are excluded from train/dev/eval_similar; dev and eval_similar exclude every train combination",
+  "exclusions": "the five announcement questions' parameter combinations (5) and the instructor-style questions of other groups (15 parameter combinations) are excluded from train/dev/eval_similar; dev and eval_similar exclude every train combination",
   "train": {
-    "questions": 1120,
-    "records": 2240,
+    "questions": 1540,
+    "records": 3080,
     "teacher_failures": 0,
     "failures": [],
     "by_scenario": {
-      "catch_up": 260,
-      "weekday_pattern": 200,
-      "technical_reversal": 260,
-      "fundamental_reaction": 180,
-      "macro_context": 220
+      "catch_up": 200,
+      "weekday_pattern": 160,
+      "technical_reversal": 200,
+      "fundamental_reaction": 200,
+      "macro_context": 180,
+      "period_stats": 150,
+      "condition_scan": 210,
+      "rule_backtest": 120,
+      "squeeze": 60,
+      "divergence": 60
     },
     "by_action": {
-      "WATCH": 514,
-      "INVESTIGATE": 354,
-      "POTENTIAL_CATCH_UP_CANDIDATE": 75,
-      "REJECT_SIGNAL": 140,
-      "TECHNICAL_REVERSAL_CANDIDATE": 10,
-      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 27
+      "WATCH": 715,
+      "INVESTIGATE": 618,
+      "POTENTIAL_CATCH_UP_CANDIDATE": 57,
+      "REJECT_SIGNAL": 120,
+      "TECHNICAL_REVERSAL_CANDIDATE": 6,
+      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 24
     },
     "by_purpose": {
-      "plan": 1120,
-      "answer": 1120
+      "plan": 1540,
+      "answer": 1540
     },
     "lengths": {
-      "max_chars": 14009,
-      "median_chars": 5557,
-      "p95_chars": 11033,
-      "approx_max_tokens": 4669
+      "max_chars": 14005,
+      "median_chars": 7531,
+      "p95_chars": 10792,
+      "approx_max_tokens": 4668
     }
   },
   "dev": {
-    "questions": 112,
-    "records": 224,
+    "questions": 154,
+    "records": 308,
     "teacher_failures": 0,
     "failures": [],
     "by_scenario": {
-      "catch_up": 26,
-      "weekday_pattern": 20,
-      "technical_reversal": 26,
-      "fundamental_reaction": 18,
-      "macro_context": 22
+      "catch_up": 20,
+      "weekday_pattern": 16,
+      "technical_reversal": 20,
+      "fundamental_reaction": 20,
+      "macro_context": 18,
+      "period_stats": 15,
+      "condition_scan": 21,
+      "rule_backtest": 12,
+      "squeeze": 6,
+      "divergence": 6
     },
     "by_action": {
-      "INVESTIGATE": 42,
-      "WATCH": 46,
-      "POTENTIAL_CATCH_UP_CANDIDATE": 6,
-      "REJECT_SIGNAL": 12,
-      "TECHNICAL_REVERSAL_CANDIDATE": 3,
-      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 3
+      "INVESTIGATE": 62,
+      "WATCH": 68,
+      "POTENTIAL_CATCH_UP_CANDIDATE": 4,
+      "REJECT_SIGNAL": 15,
+      "TECHNICAL_REVERSAL_CANDIDATE": 1,
+      "FUNDAMENTAL_IMPROVEMENT_CANDIDATE": 4
     },
     "by_purpose": {
-      "plan": 112,
-      "answer": 112
+      "plan": 154,
+      "answer": 154
     },
     "lengths": {
-      "max_chars": 13778,
-      "median_chars": 5520,
-      "p95_chars": 10608,
-      "approx_max_tokens": 4592
+      "max_chars": 13859,
+      "median_chars": 7509,
+      "p95_chars": 10655,
+      "approx_max_tokens": 4619
     }
   },
   "eval_similar": {
-    "questions": 43
+    "questions": 77
   },
   "eval_exam": {
     "questions": 5
+  },
+  "eval_instructor": {
+    "questions": 14
   }
 }
