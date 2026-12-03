@@ -90,6 +90,7 @@ class QARun:
     retrieval: list[dict] = field(default_factory=list)
     human_review: dict = field(default_factory=dict)
     coverage: list[dict] = field(default_factory=list)
+    augment: list[dict] = field(default_factory=list)
     finished_at: str | None = None
 
 
@@ -251,6 +252,26 @@ class QAHarness:
                     out.append(t)
         return out
 
+    def _augment_calls(self, run: QARun) -> list[tuple[str, dict]]:
+        """Calls the harness adds for question types outside the planner's training (see
+        qa.augment); skipped when the model's plan already has the same tool and mode."""
+        from bist_harness.qa.augment import plan_augment
+
+        aug = plan_augment(run.question, self.analysis_date, QA_DATA_START.isoformat(),
+                           list(self.service.ds.prices))
+        mode_keys = ("event_type", "strategy", "stats")
+        planned = {(c.name, tuple(c.arguments.get(k) for k in mode_keys))
+                   for c in (run.plan.calls if run.plan else [])}
+        out = []
+        for (name, args), why in zip(aug.calls, aug.reasons, strict=False):
+            if (name, tuple(args.get(k) for k in mode_keys)) in planned:
+                continue
+            if self.validate_call(PlannedCall(name, args)) is not None:
+                continue
+            out.append((name, args))
+            run.augment.append({"tool": name, "arguments": args, "reason": why})
+        return out
+
     def plan_and_execute(self, question: str) -> QARun:
         run = QARun(question=question)
         run.advice_request = is_advice_request(question)
@@ -260,6 +281,12 @@ class QAHarness:
         tickers = self.primary_tickers(run.plan)
         planned_quality = {c.arguments.get("ticker") for c in run.plan.calls
                            if c.name == "check_data_quality"}
+        model_tickers = set(tickers)
+        extra = self._augment_calls(run)
+        for _, args in extra:
+            for t in [args.get("ticker"), *(args.get("peers") or [])]:
+                if t and t not in tickers:
+                    tickers.append(t)
         for state in WORKFLOW[1:]:
             if state is State.GENERATE_EXPLANATION:
                 break
@@ -267,11 +294,15 @@ class QAHarness:
             for call in run.plan.calls:
                 if STATE_OF_TOOL.get(call.name) is state:
                     self._run_tool(run, sm, call.name, dict(call.arguments), "model")
+            for name, args in extra:
+                if STATE_OF_TOOL.get(name) is state:
+                    self._run_tool(run, sm, name, dict(args), "harness")
             if state is State.CHECK_DATA_QUALITY:
                 for t in tickers:
                     if t not in planned_quality:
-                        run.violations.append({"kind": "quality_check_skipped_by_model",
-                                               "detail": t})
+                        if t in model_tickers:
+                            run.violations.append({"kind": "quality_check_skipped_by_model",
+                                                   "detail": t})
                         self._run_tool(run, sm, "check_data_quality",
                                        {"ticker": t, "as_of": self.analysis_date}, "harness")
             if state is State.RISK_GATE:

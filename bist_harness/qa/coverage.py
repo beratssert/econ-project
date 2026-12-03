@@ -128,7 +128,10 @@ def requirements(question: str, items: list[Item],
         out.append(Requirement(f"rsi_{v}", f"RSI {v} eşiği koşulu",
                                any(rx.search(_text(it)) for it in items)))
     if EVENT_WORDS.search(q):
-        masked = RANGE_RE.sub(" ", q)
+        from bist_harness.qa.augment import FROM_TO_RE
+        from bist_harness.qa.augment import RANGE_RE as DATE_RANGE_RE
+
+        masked = DATE_RANGE_RE.sub(" ", FROM_TO_RE.sub(" ", RANGE_RE.sub(" ", q)))
         for m in MONTH_RE.finditer(masked):
             name, year = m.group(1), int(m.group(2))
             key = f"month_{year}_{MONTHS[name]}"

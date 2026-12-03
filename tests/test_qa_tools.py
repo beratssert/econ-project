@@ -136,7 +136,7 @@ def test_fundamental_period_mode(svc):
     assert pre["day_minus_1"] < c["reports"][0]["available_from"]
     split = pre["split"]["20"]
     assert split["car_minus_drift"] == pytest.approx(
-        split["car_xu100"] - split["pre_drift_extrapolated"], abs=1e-5)
+        split["car_xu100"] - split["pre_drift_car"], abs=1e-5)
     assert "momentum_split_method" in c
     assert "pre_disclosure" not in m["reports"][0]
     none = svc.call("get_fundamental_metrics", ticker="GARAN", start="2024-01-01", end=CUT)
@@ -238,7 +238,7 @@ def test_condition_scan_mode_is_point_in_time(svc):
                    horizons=[20], segments=[{"name": "a", "start": "2024-01-01",
                                              "end": "2024-12-31"}])
     assert out["mode"] == "condition_scan" and out["as_of"] <= "2025-06-30"
-    assert all(e["date"] <= "2025-06-30" for e in out["events"])
+    assert all(e["date"] <= "2025-06-30" for e in out["event_list"])
     assert out["segments"][0]["name"] == "a"
     with pytest.raises(ToolError, match="after the analysis date"):
         svc.call("detect_reversal_events", ticker="THYAO", event_type="condition_scan",
@@ -270,3 +270,17 @@ def test_rule_backtest_mode(svc):
     with pytest.raises(ToolError, match="needs `ticker`"):
         svc.call("run_backtest", strategy="rule", start="2024-01-01", end=CUT,
                  entry_rules=["rsi_below_40"], hold_days=5)
+
+
+def test_gate_reads_scan_outputs(svc):
+    aid = "gate-scan"
+    svc.call("detect_reversal_events", aid, ticker="THYAO", event_type="condition_scan",
+             as_of=CUT, start="2024-01-01", rules=["rsi_below_40"])
+    svc.call("detect_reversal_events", aid, ticker="THYAO", event_type="bb_squeeze",
+             as_of=CUT, start="2025-01-01")
+    svc.call("detect_reversal_events", aid, ticker="THYAO",
+             event_type="rsi_bearish_divergence", as_of=CUT, start="2024-01-01")
+    svc.call("run_backtest", aid, strategy="rule", ticker="THYAO", start="2024-01-01",
+             end=CUT, entry_rules=["rsi_below_40"], hold_days=5)
+    gate = svc.call("check_data_quality", ticker="THYAO", as_of=CUT, analysis_id=aid)
+    assert gate["status"] in {"PASS", "PASS_WITH_WARNINGS", "INVESTIGATE", "ANALYSIS_UNSAFE"}

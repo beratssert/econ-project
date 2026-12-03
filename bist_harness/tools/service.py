@@ -80,6 +80,19 @@ SCAN_EVENT_TYPES = ("condition_scan", "bb_squeeze", "rsi_bearish_divergence",
                     "rsi_bullish_divergence")
 
 
+def _event_count(o: dict) -> int:
+    """Sample size of a detect_reversal_events output, whatever its mode."""
+    if "n_events" in o:
+        return o["n_events"]
+    if "all_events" in o:
+        return o["all_events"]["n_events"]
+    if "summary" in o:  # condition_scan
+        return o["summary"]["n_events"]
+    if "squeezes" in o:
+        return len(o["squeezes"])
+    return o.get("n_candidates", 0)  # RSI divergence
+
+
 class ToolError(ValueError):
     pass
 
@@ -519,7 +532,7 @@ class ToolService:
                 if car is None:
                     continue
                 info["split"][h] = {"car_xu100": car,
-                                    "pre_drift_extrapolated": round(float(drift * int(h)), 6),
+                                    "pre_drift_car": round(float(drift * int(h)), 6),
                                     "car_minus_drift": round(float(car - drift * int(h)), 6)}
             rep["pre_disclosure"] = info
         out["momentum_split_method"] = (
@@ -662,7 +675,7 @@ class ToolService:
                                              cost)
             except ValueError as exc:
                 raise ToolError(str(exc)) from exc
-            return {"strategy": "rule", "ticker": ticker, **out}
+            return {"strategy": "rule", "ticker": ticker, "execution_lag": 1, **out}
         if strategy is not None:
             if strategy != "catch_up":
                 raise ToolError(f"unknown strategy {strategy}; expected 'catch_up' or 'rule'")
@@ -727,8 +740,7 @@ class ToolService:
                                             available_from=o["available_from"]))
         macro = by_tool.get("get_macro_context", [{}])[-1].get("warnings", [])
         news = by_tool.get("get_news_events")
-        events = [o["n_events"] if "n_events" in o else o["all_events"]["n_events"]
-                  for o in by_tool.get("detect_reversal_events", [])]
+        events = [_event_count(o) for o in by_tool.get("detect_reversal_events", [])]
         backtests = by_tool.get("run_backtest", [])
         group = self.ds.peer_groups.get(ticker)
         inp = GateInput(

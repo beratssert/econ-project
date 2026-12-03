@@ -97,7 +97,7 @@ def period_stats(df: pd.DataFrame, start, end, benchmark: pd.Series | None = Non
                            "return": _f(adj.loc[rally_top] / adj.loc[lo] - 1),
                            "duration_sessions": int(sess.get_loc(rally_top) - sess.get_loc(lo))},
         "at_high": {"date": _iso(hi), "rsi": _f(row_hi["rsi"], 2),
-                    "pct_b": _f(row_hi["bb_pct_b"], 4),
+                    "bb_pct_b": _f(row_hi["bb_pct_b"], 4),
                     "above_bb_upper": bool(row_hi["close"] > row_hi["bb_upper"]),
                     "volume_ratio": _f(row_hi["volume_ratio"], 3)},
         "rsi_max": _f(w["rsi"].max(), 2), "rsi_max_date": _iso(w["rsi"].idxmax()),
@@ -148,10 +148,10 @@ def rules_mask(df: pd.DataFrame, rules: list[str]) -> pd.Series:
 def _forward(df: pd.DataFrame, pos: int, h: int) -> dict:
     """Close-to-close return h sessions after position pos, with the path's best and worst."""
     if pos + h >= len(df):
-        return {"ret": None, "max_up": None, "max_down": None, "complete": False}
+        return {"ret": None, "max_up_ret": None, "max_down_ret": None, "complete": False}
     c0 = df["adj_close"].iloc[pos]
     path = df["adj_close"].iloc[pos + 1:pos + h + 1] / c0 - 1
-    return {"ret": _f(path.iloc[-1]), "max_up": _f(path.max()), "max_down": _f(path.min()),
+    return {"ret": _f(path.iloc[-1]), "max_up_ret": _f(path.max()), "max_down_ret": _f(path.min()),
             "complete": True}
 
 
@@ -199,7 +199,7 @@ def condition_scan(df: pd.DataFrame, rules: list[str], start, end,
               "n_days": len(g), "close": _f(row["raw_close"], 4), "rsi": _f(row["rsi"], 2),
               "rsi_extreme": _f(df["rsi"].iloc[g].min() if direction == "up"
                                 else df["rsi"].iloc[g].max(), 2),
-              "pct_b": _f(row["bb_pct_b"], 4), "volume_ratio": _f(row["volume_ratio"], 3),
+              "bb_pct_b": _f(row["bb_pct_b"], 4), "volume_ratio": _f(row["volume_ratio"], 3),
               "close_above_bb_upper": bool(row["close"] > row["bb_upper"]),
               "close_below_bb_lower": bool(row["close"] < row["bb_lower"])}
         for h in horizons:
@@ -208,7 +208,7 @@ def condition_scan(df: pd.DataFrame, rules: list[str], start, end,
     out = {"rules": list(rules), "start": _iso(lo), "end": _iso(hi), "horizons": horizons,
            "direction": direction, "qualifying_days": len(hits),
            "summary": _summary(events, horizons, direction),
-           "events": events[:MAX_LIST], "events_truncated": len(events) > MAX_LIST,
+           "event_list": events[:MAX_LIST], "events_truncated": len(events) > MAX_LIST,
            "definitions": {"event": f"consecutive qualifying days (gap <= {merge_gap}) are one "
                                     "event dated at its first day",
                            "forward_return": "adjusted close h sessions after the event day / "
@@ -301,7 +301,7 @@ def rule_backtest(df: pd.DataFrame, entry_rules: list[str], periods: list[dict],
                "sharpe_daily_annualized": _f(daily.mean() / sd * np.sqrt(252), 3)
                if sd and sd > 0 else None,
                "max_drawdown": _f((equity / equity.cummax() - 1).min()),
-               "exposure": _f((daily != 0).mean(), 4),
+               "exposure_share": _f((daily != 0).mean(), 4),
                "buy_and_hold_return": _f(bh),
                "buy_and_hold_max_drawdown": _f((bh_curve / bh_curve.cummax() - 1).min()),
                "trades": trades[:MAX_LIST]}
@@ -368,7 +368,7 @@ def squeeze_study(df: pd.DataFrame, start, end, pct: float = 10.0, confirm: int 
             rec["breakout"] = {"date": _iso(df.index[j]), "direction": d,
                                "false_breakout": false,
                                **{f"fwd_{h}d": f for h, f in fwd.items()},
-                               **{f"follow_through_{h}d": _f(sign * f["ret"])
+                               **{f"follow_through_ret_{h}d": _f(sign * f["ret"])
                                   if f["complete"] else None for h, f in fwd.items()}}
             break
         out_sq.append(rec)

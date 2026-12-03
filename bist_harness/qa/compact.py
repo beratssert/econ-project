@@ -32,6 +32,12 @@ DROP_KEYS = {
 }
 
 
+# long lists of the scan tools: the model sees the first items (summaries stay complete);
+# the full list stays in the trace's tool output
+LIST_CAPS = {"event_list": 8, "trades": 6, "candidates": 10, "pivots": 30, "squeezes": 10,
+             "ranking": 12}
+
+
 def is_pct_key(key: str) -> bool:
     """True if a float under this key is a fraction to show as a percentage."""
     k = key.lower()
@@ -60,6 +66,10 @@ def compact(value: Any, key: str = "") -> Any:
                 out[k] = compact(v, k)
         return out
     if isinstance(value, list):
+        cap = LIST_CAPS.get(key)
+        if cap is not None and len(value) > cap:
+            return [compact(v, key) for v in value[:cap]] + [
+                f"... {len(value) - cap} öğe daha (tam liste iz dosyasında)"]
         return [compact(v, key) for v in value]
     if isinstance(value, bool) or value is None or isinstance(value, (int, str)):
         return value

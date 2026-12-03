@@ -63,9 +63,9 @@ def test_condition_scan_merges_days_and_measures_forward_returns():
     out = q.condition_scan(df, ["rsi_below_30"], df.index[0], df.index[-1], horizons=[2, 3],
                            segments=[{"name": "a", "start": "2024-01-01", "end": "2024-01-05"},
                                      {"name": "b", "start": "2024-01-08", "end": "2024-01-16"}])
-    assert [e["date"] for e in out["events"]] == ["2024-01-02", "2024-01-10"]
-    assert out["events"][0]["n_days"] == 2 and out["events"][0]["rsi_extreme"] == 25
-    assert out["events"][0]["fwd_3d"]["ret"] == pytest.approx(101 / 98 - 1, abs=1e-5)
+    assert [e["date"] for e in out["event_list"]] == ["2024-01-02", "2024-01-10"]
+    assert out["event_list"][0]["n_days"] == 2 and out["event_list"][0]["rsi_extreme"] == 25
+    assert out["event_list"][0]["fwd_3d"]["ret"] == pytest.approx(101 / 98 - 1, abs=1e-5)
     assert out["summary"]["3d"]["n_success"] == 2
     assert [s["n_events"] for s in out["segments"]] == [1, 1]
     assert out["warning"].startswith("FEW_EVENTS")
@@ -74,7 +74,7 @@ def test_condition_scan_merges_days_and_measures_forward_returns():
 def test_forward_window_past_the_data_is_incomplete():
     df = make([100, 90, 95], rsi=[50, 20, 40])
     out = q.condition_scan(df, ["rsi_below_30"], df.index[0], df.index[-1], horizons=[5])
-    assert out["events"][0]["fwd_5d"] == {"ret": None, "max_up": None, "max_down": None,
+    assert out["event_list"][0]["fwd_5d"] == {"ret": None, "max_up_ret": None, "max_down_ret": None,
                                           "complete": False}
     assert out["summary"]["5d"]["n_incomplete"] == 1
 
@@ -130,7 +130,7 @@ def test_squeeze_breakout_and_false_breakout():
     sq = out["squeezes"][0]
     assert (sq["start"], sq["sessions"]) == (q._iso(df.index[10]), 4)
     assert sq["breakout"]["direction"] == "up" and sq["breakout"]["false_breakout"] is True
-    assert sq["breakout"]["follow_through_5d"] == pytest.approx(100 / 120 - 1, abs=1e-5)
+    assert sq["breakout"]["follow_through_ret_5d"] == pytest.approx(100 / 120 - 1, abs=1e-5)
 
 
 def test_bearish_rsi_divergence_needs_higher_price_and_lower_rsi():

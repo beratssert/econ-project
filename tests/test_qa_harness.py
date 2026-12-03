@@ -213,3 +213,19 @@ def test_uncovered_question_parts_are_named_in_the_answer(svc):
     assert labels.get("abnormal") is False
     lines = run.answer.splitlines()
     assert lines[-1] == "Analitik durum: WATCH" and "kanıt yok" in lines[-2]
+
+
+def test_harness_adds_scan_calls_for_untrained_question_types(svc):
+    def answer(user, last, n):
+        return ("Tarama sonucu araç çıktısında [E1]. Bu çıktı yatırım tavsiyesi değildir; "
+                "geçmiş veriler gelecekteki getiriyi garanti etmez.\nAnalitik durum: WATCH")
+    q = "THYAO'da 01.01.2024 – 10.09.2026 döneminde RSI(14) hangi tarihlerde 80'in üzerine çıktı?"
+    run = QAHarness(svc, scripted(plan(("calculate_indicators",
+                                       {"ticker": "THYAO", "as_of": CUT})), answer),
+                    CUT).ask(q)
+    added = [c for c in run.tool_calls if c["source"] == "harness"
+             and c["name"] == "detect_reversal_events"]
+    assert added and added[0]["arguments"]["event_type"] == "condition_scan"
+    assert run.augment and run.augment[0]["arguments"]["rules"] == ["rsi_above_80"]
+    assert not [v for v in run.violations if v["kind"] == "quality_check_skipped_by_model"
+                and v["detail"] != "THYAO"]
