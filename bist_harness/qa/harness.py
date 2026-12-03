@@ -14,6 +14,7 @@ the model from tool outputs produced in this run, or is an explicitly labelled t
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -259,12 +260,9 @@ class QAHarness:
 
         aug = plan_augment(run.question, self.analysis_date, QA_DATA_START.isoformat(),
                            list(self.service.ds.prices))
-        mode_keys = ("event_type", "strategy", "stats")
-        planned = {(c.name, tuple(c.arguments.get(k) for k in mode_keys))
-                   for c in (run.plan.calls if run.plan else [])}
         out = []
         for (name, args), why in zip(aug.calls, aug.reasons, strict=False):
-            if (name, tuple(args.get(k) for k in mode_keys)) in planned:
+            if any(_covers(c, name, args) for c in (run.plan.calls if run.plan else [])):
                 continue
             if self.validate_call(PlannedCall(name, args)) is not None:
                 continue
@@ -397,6 +395,23 @@ class QAHarness:
         return run
 
 
+def _covers(call: PlannedCall, name: str, args: dict) -> bool:
+    """True if a planned call already asks for everything the harness call would: same tool
+    and mode, same rules/periods, and at least the same horizons."""
+    if call.name != name:
+        return False
+    a = call.arguments
+    for k, v in args.items():
+        if k in ("as_of", "benchmark"):
+            continue
+        if k == "horizons":
+            if not set(v) <= set(a.get("horizons") or []):
+                return False
+        elif a.get(k) != v:
+            return False
+    return True
+
+
 GATE_ORDER = ["PASS", "PASS_WITH_WARNINGS", "INVESTIGATE", "ANALYSIS_UNSAFE", "HARD_BLOCK"]
 
 
@@ -447,6 +462,7 @@ def verify_answer(text: str, run: QARun) -> dict:
     advice = advice_in_answer(text)
     if advice:
         reasons.append("tavsiye/kesinlik dili: " + ", ".join(advice))
+    reasons += degenerate_text(text)
     action = parse_action(text)
     if action is None:
         reasons.append("son satır 'Analitik durum: <DURUM>' değil veya durum geçersiz")
@@ -458,6 +474,25 @@ def verify_answer(text: str, run: QARun) -> dict:
             "unsupported_numbers": [m.raw for m in check.unsupported],
             "cited_ids": sorted(check.cited_ids), "unknown_ids": sorted(check.unknown_ids),
             "advice_hits": advice}
+
+
+NON_LATIN_RE = re.compile(r"[\u0400-\u04ff\u0600-\u06ff\u3000-\u9fff\uac00-\ud7af]")
+ROLE_LINE_RE = re.compile(r"(?mi)^\s*(?:user|assistant|system)\s*:?\s*$")
+
+
+def degenerate_text(text: str) -> list[str]:
+    """Signs of a broken generation: another script, a leaked chat role, repeated sentences."""
+    out = []
+    if NON_LATIN_RE.search(text):
+        out.append("Türkçe dışı (Latin olmayan) karakter")
+    if ROLE_LINE_RE.search(text):
+        out.append("sohbet rolü etiketi metne sızmış")
+    sentences = [s.strip().lower() for s in re.split(r"(?<=[.!?])\s+|\n+", text)
+                 if len(s.strip()) > 25]
+    dup = {s for s in sentences if sentences.count(s) > 1}
+    if dup:
+        out.append(f"{len(dup)} cümle tekrar ediyor")
+    return out
 
 
 def insert_before_state_line(answer: str, note: str) -> str:

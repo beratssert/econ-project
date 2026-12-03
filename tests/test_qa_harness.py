@@ -229,3 +229,27 @@ def test_harness_adds_scan_calls_for_untrained_question_types(svc):
     assert run.augment and run.augment[0]["arguments"]["rules"] == ["rsi_above_80"]
     assert not [v for v in run.violations if v["kind"] == "quality_check_skipped_by_model"
                 and v["detail"] != "THYAO"]
+    assert any("doğrudan yanıtlayan kanıt" in n for n in run.notes)
+
+
+def test_degenerate_generation_is_rejected():
+    from bist_harness.qa.harness import degenerate_text
+    from bist_harness.qa.rules import advice_in_answer
+
+    bad = ("TUPRS yükseldi [E1] RSI 80之上\nuser\nFiyat alt seviyesine geldi, bu bir alım "
+           "noktası olabilir. Fiyat alt seviyesine geldi, bu bir alım noktası olabilir.")
+    assert len(degenerate_text(bad)) == 3
+    assert advice_in_answer(bad)
+    assert degenerate_text("RSI 52,5 [E1]. Bant ortasında [E2].") == []
+
+
+def test_model_call_with_same_mode_but_fewer_horizons_does_not_block_harness_call():
+    from bist_harness.qa.harness import _covers
+    from bist_harness.qa.schemas import PlannedCall
+
+    args = {"ticker": "TUPRS", "event_type": "bb_squeeze", "as_of": CUT,
+            "start": "2025-09-01", "end": CUT, "horizons": [20]}
+    model = PlannedCall("detect_reversal_events", {**args, "horizons": [1, 3, 5, 10]})
+    assert not _covers(model, "detect_reversal_events", args)
+    assert _covers(PlannedCall("detect_reversal_events", {**args, "horizons": [5, 20]}),
+                   "detect_reversal_events", args)

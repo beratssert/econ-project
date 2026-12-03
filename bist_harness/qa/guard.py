@@ -128,7 +128,20 @@ def allowed_actions(run) -> tuple[list[str], list[str]]:
     if run.invalid_calls:
         notes.append(f"{len(run.invalid_calls)} geçersiz araç çağrısı reddedildi")
     notes += collect_notes(run)
+    notes += augment_notes(run)
     return [a for a in ORDER if a in allowed], notes
+
+
+def augment_notes(run) -> list[str]:
+    """Point the answer at the evidence the harness added for this question type."""
+    out = []
+    for a in getattr(run, "augment", []):
+        ids = [e.id for e in run.evidence
+               if e.source == "harness" and e.tool == a["tool"] and e.arguments == a["arguments"]]
+        if ids:
+            out.append(f"sorunun bu kısmını doğrudan yanıtlayan kanıt {', '.join(ids)}: "
+                       f"{a['reason']}; diğer araç çıktılarını bunun yerine koyma")
+    return out
 
 
 def _relevant(state: str, run) -> bool:

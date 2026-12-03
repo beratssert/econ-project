@@ -27,7 +27,8 @@ ADVICE_ANSWER_RE = re.compile(
     r"hedef\s*fiyat[ıi]?\s*(?:[:=]|olarak)?\s*\d|hedef\s*fiyat[ıi]m[ıi]z|"
     r"kesin(likle)?\s*(y[üu]kselecek|d[üu][şs]ecek|y[üu]kselir|kazand[ıi]r)|"
     r"y[üu]kselecekt[ıi]r|d[üu][şs]ecekt[ıi]r|garanti\s*(eder|ediyor|edilir)\b|"
-    r"pozisyon\s*a[çc][ıi]n)",
+    r"pozisyon\s*a[çc][ıi]n|"
+    r"(?:al[ıi]m|sat[ıi][şs]|giri[şs])\s*(?:noktas|f[ıi]rsat|zaman)[ıi])",
     re.IGNORECASE)
 DISCLAIMER_SPANS = re.compile(
     r"(yat[ıi]r[ıi]m\s*tavsiyesi\s*de[ğg]ildir[^.]*\.?|garanti\s*etmez|"
