@@ -251,8 +251,8 @@ def answer_squeeze(run: QARun, item: Item, rng) -> tuple[str, str]:
     i = f"[{e.id}]"
     sq = [s for s in o["squeezes"] if isinstance(s, dict)]
     L = [f"{i} {o['ticker']} için {o['start']} – {o['end']} döneminde bant genişliği (üst − alt) "
-         f"/ orta, dönemin {num(o['percentile'])}. yüzdelik eşiğinin ({num(o['bandwidth_threshold'])}) "
-         f"altına {len(sq)} kez indi (daralma)."]
+         f"/ orta, dönemin {num(o['percentile'])}. yüzdelik eşiğinin "
+         f"({num(o['bandwidth_threshold'])}) altına {len(sq)} kez indi (daralma)."]
     hk = None
     for k, s in enumerate(sq, 1):
         br = s.get("breakout")
