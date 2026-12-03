@@ -132,6 +132,13 @@ def test_fundamental_period_mode(svc):
     assert c["improving_vs_not"]["improving"]["n"] + c["improving_vs_not"]["not_improving"][
         "n"] <= c["n_reports"]
     assert "causality_note" in c
+    pre = c["reports"][0]["pre_disclosure"]
+    assert pre["day_minus_1"] < c["reports"][0]["available_from"]
+    split = pre["split"]["20"]
+    assert split["car_minus_drift"] == pytest.approx(
+        split["car_xu100"] - split["pre_drift_extrapolated"], abs=1e-5)
+    assert "momentum_split_method" in c
+    assert "pre_disclosure" not in m["reports"][0]
     none = svc.call("get_fundamental_metrics", ticker="GARAN", start="2024-01-01", end=CUT)
     assert none["available"] is False
 

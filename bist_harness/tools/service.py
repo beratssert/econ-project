@@ -485,7 +485,47 @@ class ToolService:
         group = self.ds.peer_groups.get(ticker)
         if reaction and group is not None:
             out["sector_basket"] = {"tier": group.tier, "peers": list(group.peers)}
+        if reaction:
+            self._add_pre_disclosure_momentum(ticker, out)
         return {"mode": "period", "available": out["n_reports"] > 0, **out}
+
+    def _add_pre_disclosure_momentum(self, ticker: str, out: dict, window: int = 20) -> None:
+        """Technical state before each disclosure, to separate the report's effect from a
+        trend that was already running: the `window`-session return and XU100-relative return
+        up to day -1, RSI on day -1 and its maximum over the window, and a naive split of each
+        post-disclosure abnormal return into the pre-disclosure drift (daily abnormal drift x h)
+        and the remainder."""
+        adj = self._ticker(ticker)["adj_close"]
+        bench = self.ds.benchmark["adj_close"].reindex(adj.index).ffill()
+        rsi = self.ds.indicators(ticker)["rsi"].reindex(adj.index)
+        sessions = adj.index
+        for rep in out.get("reports", []):
+            day0 = sessions.searchsorted(pd.Timestamp(rep["available_from"]), side="left")
+            pre = day0 - 1
+            if pre - window < 0 or day0 >= len(sessions):
+                rep["pre_disclosure"] = None
+                continue
+            r = adj.iloc[pre] / adj.iloc[pre - window] - 1
+            rb = bench.iloc[pre] / bench.iloc[pre - window] - 1
+            drift = (r - rb) / window
+            info = {"day_minus_1": sessions[pre].date().isoformat(), "window_sessions": window,
+                    f"ret_{window}d": round(float(r), 6),
+                    f"car_xu100_{window}d": round(float(r - rb), 6),
+                    "rsi_day_minus_1": round(float(rsi.iloc[pre]), 2),
+                    f"rsi_max_{window}d": round(float(rsi.iloc[pre - window:pre + 1].max()), 2),
+                    "split": {}}
+            for h, react in (rep.get("reaction") or {}).items():
+                car = react.get("car_xu100")
+                if car is None:
+                    continue
+                info["split"][h] = {"car_xu100": car,
+                                    "pre_drift_extrapolated": round(float(drift * int(h)), 6),
+                                    "car_minus_drift": round(float(car - drift * int(h)), 6)}
+            rep["pre_disclosure"] = info
+        out["momentum_split_method"] = (
+            "naive: the abnormal return over the 20 sessions before the disclosure is turned "
+            "into a daily drift and extrapolated over h sessions; car_minus_drift is the part "
+            "not explained by that drift. An illustration, not a causal estimate.")
 
     def get_fundamental_metrics(self, ticker: str, as_of: str | None = None,
                                 start: str | None = None, end: str | None = None) -> dict:
