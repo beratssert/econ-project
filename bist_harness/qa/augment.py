@@ -137,6 +137,39 @@ def band_rules(text: str) -> list[str]:
     return rules
 
 
+MA = r"(?:günlük\s+)?(?:hareketli\s+)?ortalama\w*|sma\w*"
+TREND_PATTERNS = [
+    (rf"golden\s+cross|altın\s+kesişim|50\s*(?:{MA})?[^.?!]{{0,30}}200\s*(?:{MA})[^.?!]{{0,25}}"
+     r"yukarı\s+kes", "sma_50_cross_above_sma_200"),
+    (rf"death\s+cross|ölüm\s+kesişimi|50\s*(?:{MA})?[^.?!]{{0,30}}200\s*(?:{MA})[^.?!]{{0,25}}"
+     r"aşağı\s+kes", "sma_50_cross_below_sma_200"),
+    (r"macd[^.?!]{0,30}sinyal\w*[^.?!]{0,25}yukarı\s+kes|macd\s+al\s+sinyal|"
+     r"macd[^.?!]{0,15}pozitif\s+kesişim", "macd_cross_above_macd_signal"),
+    (r"macd[^.?!]{0,30}sinyal\w*[^.?!]{0,25}aşağı\s+kes|macd\s+sat\s+sinyal|"
+     r"macd[^.?!]{0,15}negatif\s+kesişim", "macd_cross_below_macd_signal"),
+    (r"200\s*günlük\s+(?:hareketli\s+)?ortalama\w*[^.?!]{0,20}(?:üzerine|üstüne)\s+çık",
+     "close_cross_above_sma_200"),
+    (r"200\s*günlük\s+(?:hareketli\s+)?ortalama\w*[^.?!]{0,20}altına\s+(?:in|düş)",
+     "close_cross_below_sma_200"),
+    (r"supertrend[^.?!]{0,30}(?:yukarı|yükseliş|al)\w*\s*(?:yön\w*|sinyal\w*)?\s*"
+     r"(?:dön|ver|geç)", "supertrend_flip_up"),
+    (r"supertrend[^.?!]{0,30}(?:aşağı|düşüş|sat)\w*\s*(?:yön\w*|sinyal\w*)?\s*"
+     r"(?:dön|ver|geç)", "supertrend_flip_down"),
+    (r"hacm\w*[^.?!]{0,30}(?:ortalama\w*|20\s*günlük\w*)[^.?!]{0,20}(\d+(?:[.,]\d+)?)\s*kat",
+     "volume_ratio_above_{0}"),
+]
+
+
+def trend_rules(text: str) -> list[str]:
+    """Moving-average, MACD, Supertrend and volume conditions named in the text."""
+    out = []
+    for rx, rule in TREND_PATTERNS:
+        m = re.search(rx, text)
+        if m:
+            out.append(rule.format(*(g.replace(",", ".") for g in m.groups())))
+    return list(dict.fromkeys(out))
+
+
 def tickers_in(question: str, known) -> list[str]:
     hits = [(m.start(), t) for t in known
             for m in [re.search(rf"\b{re.escape(t)}\b", question)] if m]
@@ -167,8 +200,10 @@ def plan_augment(question: str, analysis_date: str, data_start: str,
 
     rule = RULE_RE.search(q)
     if rule:
-        entry = rsi_rules(rule.group("entry"), crossing=True) + band_rules(rule.group("entry"))
-        exit_ = rsi_rules(rule.group("exit"), crossing=False) + band_rules(rule.group("exit"))
+        entry = (rsi_rules(rule.group("entry"), crossing=True) + band_rules(rule.group("entry"))
+                 + trend_rules(rule.group("entry")))
+        exit_ = (rsi_rules(rule.group("exit"), crossing=False) + band_rules(rule.group("exit"))
+                 + trend_rules(rule.group("exit")))
         hold = HOLD_RE.search(rule.group("exit") + " sat")
         if entry and (exit_ or hold):
             names = ["örneklem içi", "örneklem dışı"]
@@ -207,7 +242,7 @@ def plan_augment(question: str, analysis_date: str, data_start: str,
                            "start": start0, "end": end0, "horizons": hz}))
         aug.reasons.append("RSI uyumsuzluğu taraması")
     else:
-        rsi = rsi_rules(q, crossing=False)
+        rsi = rsi_rules(q, crossing=False) + trend_rules(q)
         rules = rsi + band_rules(q)
         compares = len(ranges) >= 2 or (months and not ranges)
         # a band-only question without periods to compare is what the event tool already

@@ -93,3 +93,15 @@ def test_trained_question_types_get_no_extra_calls():
 def test_no_ticker_no_calls():
     assert calls("Toplam getiri nedir?") == []
     json.dumps(calls("PGSUS toplam getiri"))  # arguments are JSON-serialisable
+
+
+def test_trend_phrases_become_scan_rules():
+    (n, a), = calls("THYAO'da 01.01.2024 – 10.09.2026 arasında golden cross (50 günlük ortalamanın "
+                    "200 günlük ortalamayı yukarı kesmesi) kaç kez oldu, sonraki 20 işlem günü?")
+    assert a["rules"] == ["sma_50_cross_above_sma_200"] and a["horizons"] == [20]
+    (n, a), = calls("ASELS'te MACD sinyal çizgisini yukarı kestiğinde sonraki 10 işlem günü "
+                    "getirisi nasıldı?")
+    assert a["rules"] == ["macd_cross_above_macd_signal"]
+    (n, a), = calls("BIMAS'ta hacmin 20 günlük ortalamanın 2 katına çıktığı günler sonrası 5 "
+                    "işlem günü?")
+    assert a["rules"] == ["volume_ratio_above_2"]
