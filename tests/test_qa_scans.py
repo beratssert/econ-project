@@ -155,3 +155,19 @@ def test_windows_need_two_sessions():
     df = make(list(np.linspace(100, 110, 5)))
     with pytest.raises(ValueError, match="fewer than two"):
         q.period_stats(df, "2030-01-01", "2030-02-01")
+
+
+def test_moving_average_macd_and_supertrend_rules():
+    df = make([10.0] * 5)
+    df["sma_50"] = [9.0, 9.5, 10.5, 11.0, 10.0]
+    df["sma_200"] = [10.0] * 5
+    df["macd"], df["macd_signal"] = [-1.0, -0.5, 0.2, 0.3, -0.1], [0.0] * 5
+    df["st_state"] = ["bearish", "bullish", "bullish", "bearish", "bullish"]
+    assert q.rules_mask(df, ["sma_50_cross_above_sma_200"]).tolist() == \
+        [False, False, True, False, False]
+    assert q.rules_mask(df, ["macd_cross_above_macd_signal"]).tolist() == \
+        [False, False, True, False, False]
+    assert q.rules_mask(df, ["macd_above_0"]).tolist() == [False, False, True, True, False]
+    assert q.rules_mask(df, ["supertrend_flip_up"]).tolist() == \
+        [False, True, False, False, True]
+    assert q.rules_mask(df, ["close_above_sma_200"]).tolist() == [False] * 5

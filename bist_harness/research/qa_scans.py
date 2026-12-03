@@ -24,15 +24,21 @@ import re
 import numpy as np
 import pandas as pd
 
+LINES = ("bb_upper", "bb_lower", "bb_mid", "sma_20", "sma_50", "sma_200", "ema_50", "kama",
+         "macd_signal")
 RULE_RE = re.compile(
-    r"^(?P<ind>rsi|volume_ratio|pct_b)_(?P<op>above|below|ge|le|cross_above|cross_below)_"
-    r"(?P<val>\d+(?:\.\d+)?)$"
-    r"|^(?P<price>close|low|high)_(?P<pop>above|below|cross_above|cross_below)_"
-    r"(?P<band>bb_upper|bb_lower|bb_mid)$")
+    r"^(?P<ind>rsi|volume_ratio|pct_b|macd)_(?P<op>above|below|ge|le|cross_above|cross_below)_"
+    r"(?P<val>-?\d+(?:\.\d+)?)$"
+    r"|^(?P<price>close|low|high|macd|sma_20|sma_50|ema_50)_"
+    r"(?P<pop>above|below|cross_above|cross_below)_(?P<band>" + "|".join(LINES) + r")$"
+    r"|^(?P<st>supertrend)_(?P<stv>up|down|flip_up|flip_down)$")
 RULE_HELP = ("rules: rsi_{above|below|ge|le|cross_above|cross_below}_<x>, "
-             "volume_ratio_{above|below|ge|le}_<x>, pct_b_{above|below}_<x>, "
-             "{close|low|high}_{above|below|cross_above|cross_below}_{bb_upper|bb_lower|bb_mid}; "
-             "e.g. rsi_below_30, low_below_bb_lower (touch), close_cross_above_bb_mid")
+             "volume_ratio_{above|below|ge|le}_<x>, pct_b_{above|below}_<x>, macd_{..}_<x>, "
+             "{close|low|high|macd|sma_20|sma_50|ema_50}_{above|below|cross_above|cross_below}_"
+             "{bb_upper|bb_lower|bb_mid|sma_20|sma_50|sma_200|ema_50|kama|macd_signal}, "
+             "supertrend_{up|down|flip_up|flip_down}; e.g. rsi_below_30, low_below_bb_lower "
+             "(touch), close_cross_above_bb_mid, sma_50_cross_above_sma_200 (golden cross), "
+             "macd_cross_above_macd_signal")
 MAX_LIST = 40
 
 
@@ -47,8 +53,10 @@ def frame(prices: pd.DataFrame, ind: pd.DataFrame) -> pd.DataFrame:
     df["raw_close"] = df["close"]
     for c in ("open", "high", "low", "close"):
         df[c] = df[c] * factor
-    for c in ("rsi", "bb_mid", "bb_upper", "bb_lower", "bb_bandwidth", "bb_pct_b"):
-        df[c] = ind[c].reindex(df.index)
+    for c in ("rsi", "bb_mid", "bb_upper", "bb_lower", "bb_bandwidth", "bb_pct_b", "sma_20",
+              "sma_50", "sma_200", "ema_50", "kama", "macd", "macd_signal", "st_state"):
+        if c in ind:
+            df[c] = ind[c].reindex(df.index)
     df["volume_ratio"] = df["volume"] / df["volume"].rolling(20, min_periods=20).mean()
     return df
 
@@ -122,8 +130,17 @@ def rule_mask(df: pd.DataFrame, rule: str) -> pd.Series:
     m = RULE_RE.match(rule)
     if not m:
         raise ValueError(f"unknown rule {rule!r}; {RULE_HELP}")
+    if m.group("st"):
+        if "st_state" not in df:
+            raise ValueError("Supertrend state is not available")
+        up = df["st_state"] == "bullish"
+        prev = up.shift(1, fill_value=False)
+        res = {"up": up, "down": ~up, "flip_up": up & ~prev,
+               "flip_down": ~up & prev}[m.group("stv")]
+        return res.fillna(False).astype(bool)
     if m.group("ind"):
-        col = {"rsi": "rsi", "volume_ratio": "volume_ratio", "pct_b": "bb_pct_b"}[m.group("ind")]
+        col = {"rsi": "rsi", "volume_ratio": "volume_ratio", "pct_b": "bb_pct_b",
+               "macd": "macd"}[m.group("ind")]
         s, op, v = df[col], m.group("op"), float(m.group("val"))
         prev = s.shift(1)
         res = {"above": s > v, "below": s < v, "ge": s >= v, "le": s <= v,
