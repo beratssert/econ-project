@@ -151,10 +151,8 @@ TREND_PATTERNS = [
      "close_cross_above_sma_200"),
     (r"200\s*günlük\s+(?:hareketli\s+)?ortalama\w*[^.?!]{0,20}altına\s+(?:in|düş)",
      "close_cross_below_sma_200"),
-    (r"supertrend[^.?!]{0,30}(?:yukarı|yükseliş|al)\w*\s*(?:yön\w*|sinyal\w*)?\s*"
-     r"(?:dön|ver|geç)", "supertrend_flip_up"),
-    (r"supertrend[^.?!]{0,30}(?:aşağı|düşüş|sat)\w*\s*(?:yön\w*|sinyal\w*)?\s*"
-     r"(?:dön|ver|geç)", "supertrend_flip_down"),
+    # Supertrend flips are an existing event type (detect_reversal_events st_flip_*),
+    # already answered by the trained plan, so they add no scan here
     (r"hacm\w*[^.?!]{0,30}(?:ortalama\w*|20\s*günlük\w*)[^.?!]{0,20}(\d+(?:[.,]\d+)?)\s*kat",
      "volume_ratio_above_{0}"),
 ]
