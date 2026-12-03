@@ -488,7 +488,8 @@ class ToolService:
         got = asof_fundamentals(frame, self._ts(as_of), ticker)
         return None if got.empty else got.iloc[-1]
 
-    def _fund_period(self, ticker: str, start: str, end: str | None, reaction: bool) -> dict:
+    def _fund_period(self, ticker: str, start: str, end: str | None, reaction: bool,
+                     momentum: bool = False) -> dict:
         self._ticker(ticker)
         changes = self.ctx.fundamental_changes
         if changes is None or changes.empty or ticker not in set(changes["ticker"]):
@@ -503,7 +504,7 @@ class ToolService:
         group = self.ds.peer_groups.get(ticker)
         if reaction and group is not None:
             out["sector_basket"] = {"tier": group.tier, "peers": list(group.peers)}
-        if reaction:
+        if reaction and momentum:
             self._add_pre_disclosure_momentum(ticker, out)
         return {"mode": "period", "available": out["n_reports"] > 0, **out}
 
@@ -560,9 +561,11 @@ class ToolService:
 
     def calculate_fundamental_change(self, ticker: str, as_of: str | None = None,
                                      start: str | None = None, end: str | None = None,
-                                     include_price_reaction: bool = True) -> dict:
+                                     include_price_reaction: bool = True,
+                                     include_momentum: bool = False) -> dict:
         if start is not None:
-            return self._fund_period(ticker, start, end, reaction=include_price_reaction)
+            return self._fund_period(ticker, start, end, reaction=include_price_reaction,
+                                     momentum=include_momentum)
         if as_of is None:
             raise ToolError("as_of or start is required")
         row = self._fund_asof(self.ctx.fundamental_changes, ticker, as_of)

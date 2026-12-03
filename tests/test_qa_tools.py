@@ -132,6 +132,9 @@ def test_fundamental_period_mode(svc):
     assert c["improving_vs_not"]["improving"]["n"] + c["improving_vs_not"]["not_improving"][
         "n"] <= c["n_reports"]
     assert "causality_note" in c
+    assert "pre_disclosure" not in c["reports"][0]  # only on request
+    c = svc.call("calculate_fundamental_change", ticker="TUPRS", start="2024-01-01", end=CUT,
+                 include_momentum=True)
     pre = c["reports"][0]["pre_disclosure"]
     assert pre["day_minus_1"] < c["reports"][0]["available_from"]
     split = pre["split"]["20"]
@@ -203,7 +206,8 @@ def test_mcp_publishes_question_answering_parameters(svc):
         "detect_reversal_events": {"start", "end", "horizons", "condition_sets", "rules",
                                    "segments", "direction", "pivot", "squeeze_pct"},
         "get_fundamental_metrics": {"start", "end"},
-        "calculate_fundamental_change": {"start", "end", "include_price_reaction"},
+        "calculate_fundamental_change": {"start", "end", "include_price_reaction",
+                                         "include_momentum"},
         "get_macro_context": {"start", "end", "ticker"},
     }
     for tool, params in expect.items():

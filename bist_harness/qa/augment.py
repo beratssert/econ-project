@@ -236,6 +236,7 @@ def plan_augment(question: str, analysis_date: str, data_start: str,
     if earnings:
         yr, qn, qend = earnings
         aug.calls.append(("calculate_fundamental_change",
-                          {"ticker": main, "start": qend.isoformat(), "end": analysis_date}))
+                          {"ticker": main, "start": qend.isoformat(), "end": analysis_date,
+                           "include_momentum": True}))
         aug.reasons.append(f"{yr}Q{qn} bilanço tepkisi ve açıklama öncesi momentum")
     return aug

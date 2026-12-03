@@ -115,14 +115,18 @@ def build_server(service: ToolService) -> MCPServer:
 
     @server.tool(description="YTD/QoQ fundamental changes of the latest public report; with "
                  "start/end, per-report EBITDA margin and net debt/EBITDA changes plus 1/5/20-"
-                 "session returns after each KAP disclosure versus XU100 and the sector basket.")
+                 "session returns after each KAP disclosure versus XU100 and the sector basket; "
+                 "include_momentum adds the pre-disclosure trend (20-session return, RSI) and "
+                 "a naive split of each reaction into that drift and the rest.")
     def calculate_fundamental_change(ticker: str, as_of: str | None = None,
                                      start: str | None = None, end: str | None = None,
                                      include_price_reaction: bool = True,
+                                     include_momentum: bool = False,
                                      analysis_id: str | None = None) -> dict[str, Any]:
         return service.call("calculate_fundamental_change", analysis_id, ticker=ticker,
                             as_of=as_of, start=start, end=end,
-                            include_price_reaction=include_price_reaction)
+                            include_price_reaction=include_price_reaction,
+                            include_momentum=include_momentum)
 
     @server.tool(description="FX, TCMB policy rate, Fed target and CPI known at as_of; with "
                  "start/end, the path of USD/TRY, EUR/TRY, policy rate (decisions), Fed and CPI "
