@@ -52,3 +52,12 @@ def test_backtest_drawdown_does_not_cover_stock_drawdown():
 def test_note_goes_above_state_line():
     out = insert_before_state_line("Metin [E1].\nAnalitik durum: WATCH", "[Kapsam] x")
     assert out.splitlines() == ["Metin [E1].", "[Kapsam] x", "Analitik durum: WATCH"]
+
+
+def test_rule_backtest_metrics_cover_its_own_question():
+    q = ("KRDMD için şu kuralı test et: ... al, 10 işlem günü sonra sat. Toplam getiri ve "
+         "maksimum düşüş nedir?")
+    out = {"strategy": "rule", "periods": [{"total_return_net": 0.1, "max_drawdown": -0.1,
+                                            "buy_and_hold_return": 0.2}]}
+    items = [Item("run_backtest", {"strategy": "rule", "ticker": "KRDMD", "hold_days": 10}, out)]
+    assert _miss(requirements(q, items, ["KRDMD"])) == set()

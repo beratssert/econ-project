@@ -48,7 +48,8 @@ KEYWORD_ITEMS = [
     ("trough", "dip tarihi", r"dip (?:tarihi|noktası)|en düşük (?:seviye|nokta|kapanış)",
      r"trough_date|low_date|min_date", None),
     ("total_return", "dönem toplam getirisi", r"toplam getiri|kümülatif getiri",
-     r"total_return|range_return|period_return", {"get_stock_history", "get_index_history",
+     r"total_return|range_return|period_return|buy_and_hold_return",
+     {"get_stock_history", "get_index_history",
                                                    "rank_sector_relative_strength"}),
 ]
 
@@ -97,6 +98,8 @@ def _has_horizon(items: Iterable[Item], h: int) -> bool:
                 return True
             if "horizon" in path[-1].lower() and isinstance(val, list) and h in val:
                 return True
+            if path[-1] == "hold_days" and val == h:  # holding period of a rule backtest
+                return True
     return False
 
 
@@ -142,7 +145,8 @@ def requirements(question: str, items: list[Item],
         if re.search(q_rx, q):
             rx = re.compile(k_rx)
             ok = any(any(rx.search(k) for k in _keys(it.output))
-                     for it in items if tools is None or it.tool in tools)
+                     for it in items if tools is None or it.tool in tools
+                     or it.output.get("strategy") == "rule")  # rule backtest metrics
             out.append(Requirement(key, label, ok))
     texts = [_text(it) for it in items]
     for t in known_tickers:
