@@ -262,3 +262,23 @@ def test_model_call_with_same_mode_but_fewer_horizons_does_not_block_harness_cal
     assert not _covers(model, "detect_reversal_events", args)
     assert _covers(PlannedCall("detect_reversal_events", {**args, "horizons": [5, 20]}),
                    "detect_reversal_events", args)
+
+
+def test_prompt_v1_is_byte_identical_to_the_trained_prompt():
+    """The delivered adapter was trained on qa-v1; its planner prompt must not change."""
+    from pathlib import Path
+
+    from bist_harness.qa.prompts import planner_system
+    from bist_harness.qa.schemas import PLAN_JSON_SCHEMA, plan_json_schema
+
+    trace = Path(__file__).resolve().parents[1] / "traces" / "scenario_S1.json"
+    if not trace.exists():
+        pytest.skip("trace not present")
+    sp = [c for c in json.loads(trace.read_text())["llm_calls"]
+          if c["purpose"].startswith("plan")][0]["system_prompt"]
+    marker = "\nBAĞLAM (bilgi tabanı):\n"
+    ctx = sp[sp.find(marker) + len(marker):].rstrip("\n") if marker in sp else ""
+    assert planner_system("2026-09-10", "2024-01-01", ctx, version="qa-v1") == sp
+    assert plan_json_schema("qa-v1") == PLAN_JSON_SCHEMA
+    v2 = planner_system("2026-09-10", "2024-01-01", ctx, version="qa-v2")
+    assert "condition_scan" in v2 and "rule_backtest" in v2

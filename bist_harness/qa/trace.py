@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 from bist_harness.qa.compact import compact
-from bist_harness.qa.prompts import PROMPT_VERSION
+from bist_harness.qa.prompts import prompt_version
 from bist_harness.settings import PROJECT_ROOT
 
 TRACE_VERSION = "trace-v1"
@@ -51,7 +51,7 @@ def build_trace(run, model_info: dict, analysis_date: str, scenario_label: str |
         "generation": {"temperature": temps[0] if len(temps) == 1 else temps,
                        "seed": seeds[0] if len(seeds) == 1 else seeds,
                        "decoding": "greedy (temperature 0, top_k 1)", "response_cache": False},
-        "versions": {"prompt": PROMPT_VERSION, "knowledge_base": KB_VERSION,
+        "versions": {"prompt": prompt_version(), "knowledge_base": KB_VERSION,
                      "code": code_version()},
         "system_prompts": [{"purpose": c["purpose"], "text": c["system_prompt"]} for c in llm],
         "user_prompts": [{"purpose": c["purpose"], "messages": c["messages"]} for c in llm],

@@ -19,7 +19,7 @@ from pathlib import Path
 from bist_harness.finetune.exam import EXAM
 from bist_harness.finetune.questions import EXAM_KEYS, generate
 from bist_harness.finetune.teacher import TeacherError, TeacherHarness, to_records
-from bist_harness.qa.prompts import PROMPT_VERSION
+from bist_harness.qa.prompts import prompt_version
 from bist_harness.rag.knowledge import KB_VERSION
 from bist_harness.rag.retriever import Retriever
 from bist_harness.settings import PROJECT_ROOT, analysis_date
@@ -85,7 +85,7 @@ def main(argv=None) -> int:
     sim_items = generate(sim_counts, SEEDS["eval_similar"], exclude=used)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    card = {"prompt_version": PROMPT_VERSION, "knowledge_base": KB_VERSION,
+    card = {"prompt_version": prompt_version(), "knowledge_base": KB_VERSION,
             "analysis_date": analysis_date().isoformat(), "seeds": SEEDS,
             "generator_counts": train_counts,
             "method": "Questions from Turkish templates with sampled tickers, sectors, dates, "

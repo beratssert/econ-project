@@ -17,6 +17,8 @@ from bist_harness.backtest.actions import Action
 
 SCENARIOS = ("catch_up", "weekday_pattern", "technical_reversal", "fundamental_reaction",
              "macro_context", "general")
+SCENARIOS_V2 = SCENARIOS[:-1] + ("period_stats", "condition_scan", "rule_backtest", "squeeze",
+                                 "divergence", "general")
 ACTION_LINE_RE = re.compile(r"Analitik durum\s*:\s*\**\s*([A-Z_]+)", re.IGNORECASE)
 ALL_ACTIONS = tuple(a.value for a in Action)
 
@@ -90,7 +92,7 @@ def parse_plan(text: str) -> ToolPlan:
             raise PlanParseError(f"arguments of {c['name']} must be an object")
         out.append(PlannedCall(c["name"], args))
     scenario = data.get("scenario", "general")
-    if scenario not in SCENARIOS:
+    if scenario not in SCENARIOS_V2:
         scenario = "general"
     return ToolPlan(scenario, out)
 
@@ -102,6 +104,14 @@ def parse_action(answer: str) -> str | None:
         return None
     value = found[-1].upper()
     return value if value in ALL_ACTIONS else None
+
+
+def plan_json_schema(version: str = "qa-v1") -> dict:
+    """JSON schema of a plan; qa-v2 allows the new scenario names."""
+    schema = json.loads(json.dumps(PLAN_JSON_SCHEMA))
+    if version != "qa-v1":
+        schema["properties"]["scenario"]["enum"] = list(SCENARIOS_V2)
+    return schema
 
 
 PLAN_JSON_SCHEMA = {

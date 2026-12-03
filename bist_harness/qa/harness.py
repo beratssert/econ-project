@@ -25,14 +25,14 @@ import pandas as pd
 from bist_harness.harness.states import TOOL_PERMISSIONS, WORKFLOW, HarnessStateMachine, State
 from bist_harness.llm.client import LLMClient, Message
 from bist_harness.qa.compact import compact, compact_json, numbers_in
-from bist_harness.qa.prompts import PLAN_RETRY, planner_system
+from bist_harness.qa.prompts import PLAN_RETRY, planner_system, prompt_version
 from bist_harness.qa.rules import certainty_claims, is_advice_request
 from bist_harness.qa.schemas import (
-    PLAN_JSON_SCHEMA,
     PlannedCall,
     PlanParseError,
     ToolPlan,
     parse_plan,
+    plan_json_schema,
 )
 from bist_harness.settings import PRICE_START, QA_DATA_START
 from bist_harness.tools.service import DATE_ARGS, ToolError, ToolService
@@ -185,7 +185,8 @@ class QAHarness:
         plan, reasons = None, []
         for attempt in range(2):
             run.plan_attempts += 1
-            text = self._llm(run, f"plan_{attempt + 1}", system, messages, PLAN_JSON_SCHEMA)
+            text = self._llm(run, f"plan_{attempt + 1}", system, messages,
+                             plan_json_schema(prompt_version()))
             try:
                 plan = parse_plan(text)
             except PlanParseError as exc:
