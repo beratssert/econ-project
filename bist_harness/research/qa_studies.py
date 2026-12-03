@@ -307,6 +307,9 @@ def reversal_period_study(events: pd.DataFrame, event_type: str, start, end,
     from bist_harness.research.reversal_study import condition_mask
 
     for conds in condition_sets or []:
+        if not isinstance(conds, (list, tuple)) or not all(isinstance(c, str) for c in conds):
+            raise ValueError("condition_sets must be a list of lists of condition names, e.g. "
+                             "[[\"rsi_local_trough\"], [\"volume_high\", \"st_bullish\"]]")
         unknown = [c for c in conds if c not in CONDITION_DEFINITIONS]
         if unknown:
             raise ValueError(f"unknown conditions {unknown}; use {sorted(CONDITION_DEFINITIONS)}")

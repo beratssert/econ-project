@@ -111,6 +111,11 @@ def test_reversal_period_is_point_in_time(svc):
     with pytest.raises(ToolError, match="horizons"):
         svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
                  as_of=CUT, start="2024-01-01", horizons=[7])
+    # malformed nesting (seen from the model) is a clean tool error, not a crash
+    with pytest.raises(ToolError, match="list of lists"):
+        svc.call("detect_reversal_events", ticker="THYAO", event_type="bb_lower_touch",
+                 as_of=CUT, start="2024-01-01",
+                 condition_sets=[[["volume_high"], ["kama_flattening"]]])
 
 
 def test_fundamental_period_mode(svc):

@@ -110,3 +110,13 @@ def test_decimal_comma_mode_reads_turkish_numbers():
     ok = verify_explanation("p = 0,092 [E1]", [0.092], {"E1"}, decimal_comma=True)
     assert ok.valid
     assert not verify_explanation("p = 0,092 [E1]", [0.092], {"E1"}).valid
+
+
+def test_indicator_windows_are_not_claims():
+    text = "50 günlük SMA 35,77, 200 günlük 29,86; SMA 200 üstünde; 200-day average [E1]"
+    ok = verify_explanation(text, [35.7684, 29.8621], {"E1"}, decimal_comma=True)
+    assert ok.valid, ok.reasons
+    # a real number next to a window is still checked
+    assert not verify_explanation("200 günlük ortalama 31,5 [E1]", [29.8621], {"E1"},
+                                  decimal_comma=True).valid
+    assert not verify_explanation("RSI 77,7 [E1]", [41.3], {"E1"}, decimal_comma=True).valid
