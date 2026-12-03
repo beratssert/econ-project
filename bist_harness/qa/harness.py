@@ -342,14 +342,16 @@ class QAHarness:
         messages = [Message(role="user", text=user)]
         attempts = []
         for attempt in range(2):
-            text = self._llm(run, f"answer_{attempt + 1}", system, messages).strip()
+            raw = self._llm(run, f"answer_{attempt + 1}", system, messages).strip()
+            text, removed = drop_repeated_sentences(raw)
             check = verify_answer(text, run)
+            check["repeated_sentences_removed"] = removed
             attempts.append(check)
             if check["valid"]:
                 run.answer, run.action, run.answer_source = text, check["action"], "model"
                 run.verification = {"attempts": attempts, "final_valid": True}
                 return
-            messages += [Message(role="model", text=text),
+            messages += [Message(role="model", text=raw),
                          Message(role="user", text=ANSWER_RETRY.format(
                              reasons="; ".join(check["reasons"])))]
         run.answer, run.action = template_answer(run, "model yanıtı iki denemede doğrulanamadı")
@@ -481,18 +483,35 @@ ROLE_LINE_RE = re.compile(r"(?mi)^\s*(?:user|assistant|system)\s*:?\s*$")
 
 
 def degenerate_text(text: str) -> list[str]:
-    """Signs of a broken generation: another script, a leaked chat role, repeated sentences."""
+    """Signs of a broken generation: another script or a leaked chat role."""
     out = []
     if NON_LATIN_RE.search(text):
         out.append("Türkçe dışı (Latin olmayan) karakter")
     if ROLE_LINE_RE.search(text):
         out.append("sohbet rolü etiketi metne sızmış")
-    sentences = [s.strip().lower() for s in re.split(r"(?<=[.!?])\s+|\n+", text)
-                 if len(s.strip()) > 25]
-    dup = {s for s in sentences if sentences.count(s) > 1}
-    if dup:
-        out.append(f"{len(dup)} cümle tekrar ediyor")
     return out
+
+
+def drop_repeated_sentences(text: str) -> tuple[str, int]:
+    """Remove verbatim repeats of a sentence (first occurrence kept). Only deletes; never
+    rewrites. Small models sometimes repeat a closing sentence; the count goes to the trace."""
+    parts = re.split(r"((?<=[.!?])[ \t]+|\n+)", text)
+    seen, out, removed = set(), [], 0
+    for k, part in enumerate(parts):
+        if k % 2 == 1:  # separator
+            out.append(part)
+            continue
+        key = part.strip().lower()
+        if len(key) > 25 and key in seen:
+            removed += 1
+            if out and k > 0:  # drop the separator before it, keep the one after
+                prev = out.pop()
+                if "\n" in prev and k + 1 < len(parts) and "\n" not in parts[k + 1]:
+                    parts[k + 1] = prev
+            continue
+        seen.add(key)
+        out.append(part)
+    return "".join(out).strip(), removed
 
 
 def insert_before_state_line(answer: str, note: str) -> str:

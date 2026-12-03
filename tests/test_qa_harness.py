@@ -238,7 +238,16 @@ def test_degenerate_generation_is_rejected():
 
     bad = ("TUPRS yükseldi [E1] RSI 80之上\nuser\nFiyat alt seviyesine geldi, bu bir alım "
            "noktası olabilir. Fiyat alt seviyesine geldi, bu bir alım noktası olabilir.")
-    assert len(degenerate_text(bad)) == 3
+    assert len(degenerate_text(bad)) == 2
+    from bist_harness.qa.harness import drop_repeated_sentences
+
+    txt = ("Toplam getiri %11,91 [E1]. Veri kalitesi kontrolleri geçti [E2]. RSI 50,7 [E3]. "
+           "Veri kalitesi kontrolleri geçti [E2].\nAnalitik durum: WATCH")
+    clean, n = drop_repeated_sentences(txt)
+    assert n == 1 and clean.count("Veri kalitesi") == 1
+    assert clean.endswith("RSI 50,7 [E3].\nAnalitik durum: WATCH")
+    assert drop_repeated_sentences("Tek cümle burada yazıyor [E1].\nAnalitik durum: X") == \
+        ("Tek cümle burada yazıyor [E1].\nAnalitik durum: X", 0)
     assert advice_in_answer(bad)
     assert degenerate_text("RSI 52,5 [E1]. Bant ortasında [E2].") == []
 
