@@ -119,7 +119,7 @@ def main(argv=None) -> int:
     name = cfg.get("adapter_name", "default")
     log(f"adapter {name} ({gguf.relative_to(ROOT)}), prompt {prompt_version()}")
 
-    out_dir = Path(args.out) if args.out else \
+    out_dir = Path(args.out).resolve() if args.out else \
         ROOT / "traces" / "live" / time.strftime("%Y%m%d-%H%M%S")
     out_dir.mkdir(parents=True, exist_ok=True)
     proc = None
