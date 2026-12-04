@@ -13,12 +13,12 @@ PROMPT_VERSION = "qa-v1"  # default; qa-v2 adds the scan/statistics/rule-backtes
 PROMPT_VERSIONS = ("qa-v1", "qa-v2")
 
 
-@lru_cache(maxsize=1)
-def _config_version() -> str | None:
+@lru_cache(maxsize=4)
+def _config_version(adapter: str | None = None) -> str | None:
     try:
         from bist_harness.qa.model_info import load_model_config
 
-        return load_model_config().get("prompt_version")
+        return load_model_config(adapter=adapter).get("prompt_version")
     except Exception:  # config missing in a bare checkout / tests
         return None
 
@@ -26,7 +26,8 @@ def _config_version() -> str | None:
 def prompt_version() -> str:
     """Active prompt version: BIST_PROMPT_VERSION, else config/local_model.yaml, else qa-v1.
     The adapter must be trained on the same version it is run with."""
-    v = os.environ.get("BIST_PROMPT_VERSION") or _config_version() or PROMPT_VERSION
+    v = (os.environ.get("BIST_PROMPT_VERSION")
+         or _config_version(os.environ.get("BIST_ADAPTER")) or PROMPT_VERSION)
     if v not in PROMPT_VERSIONS:
         raise ValueError(f"unknown prompt version {v}; expected one of {PROMPT_VERSIONS}")
     return v

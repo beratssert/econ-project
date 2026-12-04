@@ -2,6 +2,7 @@
 
     python scripts/serve_local_model.py            # convert the adapter if needed, then serve
     python scripts/serve_local_model.py --convert-only
+    python scripts/serve_local_model.py --adapter v2   # or env BIST_ADAPTER=v2
 
 1. finetune/adapter/adapter_model.safetensors (the delivered PEFT adapter) is converted to a
    GGUF LoRA with llama.cpp's convert_lora_to_gguf.py -> finetune/adapter/adapter.gguf
@@ -43,8 +44,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--llama-cpp", default=str(Path.home() / "llama.cpp"))
     ap.add_argument("--convert-only", action="store_true")
+    ap.add_argument("--adapter", help="adapter name from config/local_model.yaml (v1, v2)")
     args = ap.parse_args(argv)
-    cfg = load_model_config()
+    cfg = load_model_config(adapter=args.adapter)
+    print(f"adapter: {cfg.get('adapter_name', 'default')} "
+          f"(prompt {cfg.get('prompt_version', 'qa-v1')})", flush=True)
     adapter_dir = PROJECT_ROOT / Path(cfg["adapter"]["path"]).parent
     gguf = PROJECT_ROOT / cfg["adapter"]["gguf"]
     if not (adapter_dir / "adapter_model.safetensors").exists():

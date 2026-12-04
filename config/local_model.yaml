@@ -11,6 +11,22 @@ adapter:
   config: finetune/adapter/adapter_config.json
   format: safetensors (PEFT LoRA)
   gguf: finetune/adapter/adapter.gguf   # llama.cpp convert_lora_to_gguf.py output
+# Named adapters; select with env BIST_ADAPTER=v2 or active_adapter below. Each runs with the
+# prompt version it was trained on (qa-v2 adds period stats, scans, rule backtests, ...).
+active_adapter: v1
+adapters:
+  v1:
+    path: finetune/adapter/adapter_model.safetensors
+    config: finetune/adapter/adapter_config.json
+    format: safetensors (PEFT LoRA)
+    gguf: finetune/adapter/adapter.gguf
+    prompt_version: qa-v1
+  v2:
+    path: finetune/adapter_v2/adapter_model.safetensors
+    config: finetune/adapter_v2/adapter_config.json
+    format: safetensors (PEFT LoRA)
+    gguf: finetune/adapter_v2/adapter.gguf
+    prompt_version: qa-v2
 llamacpp:                 # default runtime: base GGUF + LoRA adapter applied at run time
   model: bist-qa
   host: http://127.0.0.1:8081

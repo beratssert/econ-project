@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 
 import yaml
@@ -10,8 +11,27 @@ import yaml
 from bist_harness.settings import CONFIG_DIR, PROJECT_ROOT
 
 
-def load_model_config(path: Path = CONFIG_DIR / "local_model.yaml") -> dict:
-    return yaml.safe_load(Path(path).read_text())
+def load_model_config(path: Path = CONFIG_DIR / "local_model.yaml",
+                      adapter: str | None = None) -> dict:
+    """Model config with the active adapter resolved into cfg["adapter"].
+
+    Selection: the `adapter` argument, else env BIST_ADAPTER, else `active_adapter` in the
+    YAML; the name must be a key of `adapters`. The chosen entry's `prompt_version` becomes the
+    config's prompt version, so an adapter always runs with the prompt it was trained on.
+    Without an `adapters` map the top-level `adapter` block is used unchanged."""
+    cfg = yaml.safe_load(Path(path).read_text())
+    adapters = cfg.get("adapters") or {}
+    name = adapter or os.environ.get("BIST_ADAPTER") or cfg.get("active_adapter")
+    if name is None:
+        return cfg
+    if name not in adapters:
+        raise ValueError(f"unknown adapter {name!r}; expected one of {sorted(adapters)}")
+    entry = dict(adapters[name])
+    cfg["adapter_name"] = name
+    if "prompt_version" in entry:
+        cfg["prompt_version"] = entry.pop("prompt_version")
+    cfg["adapter"] = entry
+    return cfg
 
 
 def sha256_file(path: Path) -> str | None:

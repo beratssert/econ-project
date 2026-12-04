@@ -23,4 +23,7 @@ finetune/adapter/adapter.gguf
 # adapter weights are delivered as attachments (GitHub limit 100 MB); hashes in submission.json
 finetune/adapter/adapter_model.safetensors
 finetune/adapter/tokenizer.json
+finetune/adapter_v2/adapter.gguf
+finetune/adapter_v2/adapter_model.safetensors
+finetune/adapter_v2/tokenizer.json
 finetune/bist_adapter.zip
