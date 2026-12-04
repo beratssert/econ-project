@@ -3,17 +3,21 @@
     python scripts/answer.py "PGSUS için 2025 boyunca en büyük düşüş neydi?"
     python scripts/answer.py --file sorular.txt            # one question per blank-line block
     python scripts/answer.py --adapter v1 "..."             # older adapter (prompt qa-v1)
+    python scripts/answer.py --file sorular.txt --json ~/Desktop/cevaplar.json
 
-For every question it prints the answer, the time it took and the trace path, and writes
-<out>/answers.md with all answers. The llama.cpp server is started with the chosen adapter
-when none is running and stopped again at the end (--keep-server leaves it up). A server
-that is already running with a different adapter is refused, so an answer never comes from
-another adapter than the one the trace names. Everything runs offline on localhost.
+For every question it prints the answer, the time it took and the trace path. It writes
+<out>/answers.json (one file to hand in: every question, its answer and its full trace)
+and <out>/answers.md (readable); --json picks another path for the JSON file.
+The llama.cpp server is started with the chosen adapter when none is running and stopped
+again at the end (--keep-server leaves it up). A server that already runs a different
+adapter is refused, so an answer never comes from another adapter than the trace names.
+Everything runs offline on localhost.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -90,12 +94,33 @@ def base_path(cfg: dict) -> str:
     return base_gguf(lc["base_gguf"])
 
 
+def rel(path: Path) -> str:
+    path = Path(path).resolve()
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+
+
+def answer_record(i: int, question: str, trace: dict, secs: float, trace_file: Path) -> dict:
+    return {"id": f"Q{i:02d}", "question": question, "answer": trace["final_answer"],
+            "analytical_state": trace.get("analytical_state"),
+            "answer_source": trace.get("answer_source"), "seconds": round(secs, 1),
+            "trace_file": rel(trace_file), "trace": trace}
+
+
+def bundle(records: list[dict], adapter: str, prompt: str) -> dict:
+    first = records[0]["trace"] if records else {}
+    return {"generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "analysis_date": first.get("analysis_date"), "adapter": adapter,
+            "prompt_version": prompt, "model": first.get("model"),
+            "n_questions": len(records), "answers": records}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("question", nargs="*")
     ap.add_argument("--file", help="questions, one per blank-line separated block")
     ap.add_argument("--adapter", help="adapter name in config/local_model.yaml (v1, v2)")
     ap.add_argument("--out", help="output folder (default traces/live/<date-time>)")
+    ap.add_argument("--json", help="path of the combined JSON (default <out>/answers.json)")
     ap.add_argument("--keep-server", action="store_true", help="leave llama-server running")
     args = ap.parse_args(argv)
     questions = [" ".join(args.question)] if args.question else []
@@ -143,6 +168,9 @@ def main(argv=None) -> int:
     else:
         log("using the llama-server that is already running")
 
+    json_path = Path(args.json).expanduser().resolve() if args.json else out_dir / "answers.json"
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    records: list[dict] = []
     report = [f"# Cevaplar ({time.strftime('%d.%m.%Y %H:%M')}, adapter {name})\n"]
     try:
         llm = make_client(argparse.Namespace(base_only=False, backend="llamacpp"), cfg)
@@ -155,11 +183,14 @@ def main(argv=None) -> int:
             path = out_dir / f"Q{i:02d}.json"
             write_trace(trace, path)
             print(f"\n=== Soru {i} ===\n{q}\n\n--- Cevap ({secs:.0f} sn) ---\n"
-                  f"{trace['final_answer']}\n\n(iz dosyası: {path.relative_to(ROOT)})",
-                  flush=True)
+                  f"{trace['final_answer']}\n\n(iz dosyası: {rel(path)})", flush=True)
             report.append(f"## Soru {i}\n\n{q}\n\n### Cevap ({secs:.0f} sn)\n\n"
-                          f"{trace['final_answer']}\n\nİz: `{path.relative_to(ROOT)}`\n")
+                          f"{trace['final_answer']}\n\nİz: `{rel(path)}`\n")
             (out_dir / "answers.md").write_text("\n".join(report), encoding="utf-8")
+            records.append(answer_record(i, q, trace, secs, path))
+            # rewritten after every question so a crash keeps the answers so far
+            json_path.write_text(json.dumps(bundle(records, name, prompt_version()),
+                                            ensure_ascii=False, indent=2), encoding="utf-8")
     finally:
         if proc is not None and not args.keep_server:
             proc.terminate()
@@ -168,7 +199,8 @@ def main(argv=None) -> int:
             except subprocess.TimeoutExpired:
                 proc.kill()
             log("llama-server stopped")
-    log(f"all answers: {(out_dir / 'answers.md').relative_to(ROOT)}")
+    log(f"JSON (teslim için): {rel(json_path)}")
+    log(f"okunabilir hali: {rel(out_dir / 'answers.md')}")
     return 0
 
 
